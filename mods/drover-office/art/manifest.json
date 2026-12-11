@@ -1,0 +1,468 @@
+{
+  "ART_VERSION": "9a4099bad567",
+  "generator": "dev/office-art/bake.mjs",
+  "scales": {
+    "1": {
+      "dir": "s1",
+      "devicePxPerArtPx": 2
+    },
+    "2": {
+      "dir": "s2",
+      "devicePxPerArtPx": 4
+    },
+    "3": {
+      "dir": "s3",
+      "devicePxPerArtPx": 6
+    }
+  },
+  "units": "All coordinates and sizes below are art px at 1x; a file in sN is scaled by devicePxPerArtPx.",
+  "palette": [
+    "#1a1c2c",
+    "#5d275d",
+    "#b13e53",
+    "#ef7d57",
+    "#ffcd75",
+    "#a7f070",
+    "#38b764",
+    "#257179",
+    "#29366f",
+    "#3b5dc9",
+    "#41a6f6",
+    "#73eff7",
+    "#f4f4f4",
+    "#94b0c2",
+    "#566c86",
+    "#333c57"
+  ],
+  "frame": {
+    "w": 32,
+    "h": 32
+  },
+  "sheet": {
+    "frames": 16,
+    "w": 512,
+    "h": 32
+  },
+  "frames": {
+    "type": [
+      0,
+      1
+    ],
+    "stand": 2,
+    "handup": 3,
+    "cheer": 4,
+    "slump": 5,
+    "walkR": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "walkL": [
+      10,
+      11,
+      12,
+      13
+    ],
+    "walkF": [
+      14,
+      15
+    ],
+    "walkB": [
+      0,
+      1
+    ]
+  },
+  "feet": {
+    "x": 16,
+    "y": 31,
+    "note": "feet stand on y 31, the bottom edge of the last drawn row (30)"
+  },
+  "sleep": {
+    "file": "sleep.png",
+    "w": 384,
+    "h": 32,
+    "note": "front view, eyes closed; frame i belongs to cast i"
+  },
+  "body": {
+    "x": 9,
+    "y": 3,
+    "w": 14,
+    "h": 28
+  },
+  "cast": [
+    {
+      "file": "cast-00.png",
+      "skin": "light",
+      "outfit": "tee",
+      "hair": "plum"
+    },
+    {
+      "file": "cast-01.png",
+      "skin": "tan",
+      "outfit": "hoodie",
+      "hair": "blonde"
+    },
+    {
+      "file": "cast-02.png",
+      "skin": "light",
+      "outfit": "jumper",
+      "hair": "navy"
+    },
+    {
+      "file": "cast-03.png",
+      "skin": "deep",
+      "outfit": "shirt",
+      "hair": "ink"
+    },
+    {
+      "file": "cast-04.png",
+      "skin": "light",
+      "outfit": "jacket",
+      "hair": "ginger"
+    },
+    {
+      "file": "cast-05.png",
+      "skin": "tan",
+      "outfit": "suit",
+      "hair": "blonde"
+    },
+    {
+      "file": "cast-06.png",
+      "skin": "light",
+      "outfit": "office",
+      "hair": "silver"
+    },
+    {
+      "file": "cast-07.png",
+      "skin": "deep",
+      "outfit": "pink",
+      "hair": "navy"
+    },
+    {
+      "file": "cast-08.png",
+      "skin": "light",
+      "outfit": "overalls",
+      "hair": "gold"
+    },
+    {
+      "file": "cast-09.png",
+      "skin": "tan",
+      "outfit": "teal",
+      "hair": "red"
+    },
+    {
+      "file": "cast-10.png",
+      "skin": "light",
+      "outfit": "magenta",
+      "hair": "navy"
+    },
+    {
+      "file": "cast-11.png",
+      "skin": "deep",
+      "outfit": "tee",
+      "hair": "ink"
+    }
+  ],
+  "desk": {
+    "back": "desk-back.png",
+    "front": "desk-front.png",
+    "w": 40,
+    "h": 40,
+    "screen": {
+      "x": 18,
+      "y": 14,
+      "w": 5,
+      "h": 5
+    },
+    "bezel": {
+      "x": 17,
+      "y": 14,
+      "w": 7,
+      "h": 6
+    },
+    "chair": {
+      "x": 13,
+      "y": 31,
+      "w": 14,
+      "h": 9
+    },
+    "sitFeet": {
+      "x": 20,
+      "y": 44
+    },
+    "clipBottom": 40,
+    "note": "sitter (from the mock spike): frame placed so its feet are at sitFeet (slot-local), clipped at clipBottom, desk-front drawn over it"
+  },
+  "lounge": {
+    "door": {
+      "file": "door.png",
+      "w": 16,
+      "h": 31,
+      "cell": "door",
+      "x": 0,
+      "y": 3
+    },
+    "coffee": {
+      "file": "coffee.png",
+      "w": 16,
+      "h": 24,
+      "cell": "coffee",
+      "x": 0,
+      "y": 10
+    },
+    "cooler": {
+      "file": "cooler.png",
+      "w": 9,
+      "h": 17,
+      "cell": "cooler",
+      "x": 3,
+      "y": 17
+    },
+    "couch-back": {
+      "file": "couch-back.png",
+      "w": 33,
+      "h": 16,
+      "cell": "couch",
+      "x": 0,
+      "y": 19
+    },
+    "couch-front": {
+      "file": "couch-front.png",
+      "w": 33,
+      "h": 16,
+      "cell": "couch",
+      "x": 0,
+      "y": 19
+    },
+    "plant": {
+      "file": "plant.png",
+      "w": 14,
+      "h": 19,
+      "cell": "plant",
+      "x": 1,
+      "y": 15
+    },
+    "clock": {
+      "file": "clock.png",
+      "w": 19,
+      "h": 6,
+      "cell": "couch",
+      "x": 6,
+      "y": 8
+    }
+  },
+  "loungeNote": "x is from the left of the layout.js LOUNGE cell, y from the top of the wall band",
+  "rack": {
+    "file": "rack.png",
+    "w": 16,
+    "h": 32,
+    "leds": [
+      {
+        "x": 11,
+        "y": 4,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "x": 11,
+        "y": 11,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "x": 11,
+        "y": 18,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "x": 11,
+        "y": 25,
+        "w": 2,
+        "h": 2
+      }
+    ]
+  },
+  "robot": {
+    "file": "robot.png",
+    "frames": 2,
+    "w": 12,
+    "h": 16,
+    "feet": {
+      "x": 6,
+      "y": 16
+    }
+  },
+  "bubble": {
+    "w": 14,
+    "h": 12,
+    "content": {
+      "x": 2,
+      "y": 2,
+      "w": 10,
+      "h": 6
+    },
+    "tail": {
+      "x": 4,
+      "y": 12
+    },
+    "files": {
+      "blank": "bubble.png",
+      "bang": "bubble-bang.png",
+      "check": "bubble-check.png",
+      "zzz": "bubble-zzz.png"
+    }
+  },
+  "spark": {
+    "file": "spark.png",
+    "w": 7,
+    "h": 7
+  },
+  "shadow": {
+    "file": "shadow.png",
+    "w": 32,
+    "h": 32,
+    "note": "PNG32, ink at partial alpha; same frame box as a cast frame"
+  },
+  "mugs": {
+    "claude": "mug-claude.png",
+    "codex": "mug-codex.png",
+    "pi": "mug-pi.png",
+    "opencode": "mug-opencode.png",
+    "other": "mug-other.png",
+    "plain": "mug-plain.png",
+    "w": 8,
+    "h": 7
+  },
+  "wall": {
+    "file": "wall.png",
+    "w": 336,
+    "h": 32,
+    "periodX": 1
+  },
+  "floor": {
+    "file": "floor.png",
+    "w": 336,
+    "h": 288,
+    "periodX": 48,
+    "periodY": 16
+  },
+  "files": {
+    "s1/cast-00.png": 1855,
+    "s1/cast-01.png": 1852,
+    "s1/cast-02.png": 1669,
+    "s1/cast-03.png": 1653,
+    "s1/cast-04.png": 1667,
+    "s1/cast-05.png": 1780,
+    "s1/cast-06.png": 1640,
+    "s1/cast-07.png": 1785,
+    "s1/cast-08.png": 1916,
+    "s1/cast-09.png": 1772,
+    "s1/cast-10.png": 1639,
+    "s1/cast-11.png": 1781,
+    "s1/sleep.png": 2138,
+    "s1/door.png": 220,
+    "s1/coffee.png": 220,
+    "s1/cooler.png": 237,
+    "s1/couch-back.png": 234,
+    "s1/couch-front.png": 173,
+    "s1/plant.png": 213,
+    "s1/clock.png": 123,
+    "s1/desk-back.png": 278,
+    "s1/desk-front.png": 179,
+    "s1/rack.png": 191,
+    "s1/robot.png": 251,
+    "s1/bubble.png": 143,
+    "s1/bubble-bang.png": 154,
+    "s1/bubble-check.png": 171,
+    "s1/bubble-zzz.png": 175,
+    "s1/spark.png": 131,
+    "s1/wall.png": 245,
+    "s1/floor.png": 1974,
+    "s1/mug-claude.png": 147,
+    "s1/mug-codex.png": 147,
+    "s1/mug-pi.png": 147,
+    "s1/mug-opencode.png": 147,
+    "s1/mug-other.png": 147,
+    "s1/mug-plain.png": 147,
+    "s1/shadow.png": 158,
+    "s2/cast-00.png": 3033,
+    "s2/cast-01.png": 3024,
+    "s2/cast-02.png": 2841,
+    "s2/cast-03.png": 2814,
+    "s2/cast-04.png": 2774,
+    "s2/cast-05.png": 2915,
+    "s2/cast-06.png": 2713,
+    "s2/cast-07.png": 2942,
+    "s2/cast-08.png": 3087,
+    "s2/cast-09.png": 2889,
+    "s2/cast-10.png": 2798,
+    "s2/cast-11.png": 2933,
+    "s2/sleep.png": 3095,
+    "s2/door.png": 243,
+    "s2/coffee.png": 247,
+    "s2/cooler.png": 257,
+    "s2/couch-back.png": 277,
+    "s2/couch-front.png": 196,
+    "s2/plant.png": 229,
+    "s2/clock.png": 131,
+    "s2/desk-back.png": 358,
+    "s2/desk-front.png": 208,
+    "s2/rack.png": 232,
+    "s2/robot.png": 289,
+    "s2/bubble.png": 157,
+    "s2/bubble-bang.png": 167,
+    "s2/bubble-check.png": 185,
+    "s2/bubble-zzz.png": 189,
+    "s2/spark.png": 137,
+    "s2/wall.png": 458,
+    "s2/floor.png": 7037,
+    "s2/mug-claude.png": 153,
+    "s2/mug-codex.png": 153,
+    "s2/mug-pi.png": 153,
+    "s2/mug-opencode.png": 153,
+    "s2/mug-other.png": 153,
+    "s2/mug-plain.png": 153,
+    "s2/shadow.png": 240,
+    "s3/cast-00.png": 4768,
+    "s3/cast-01.png": 4725,
+    "s3/cast-02.png": 4585,
+    "s3/cast-03.png": 4600,
+    "s3/cast-04.png": 4459,
+    "s3/cast-05.png": 4616,
+    "s3/cast-06.png": 4434,
+    "s3/cast-07.png": 4650,
+    "s3/cast-08.png": 4859,
+    "s3/cast-09.png": 4583,
+    "s3/cast-10.png": 4559,
+    "s3/cast-11.png": 4644,
+    "s3/sleep.png": 4467,
+    "s3/door.png": 294,
+    "s3/coffee.png": 278,
+    "s3/cooler.png": 276,
+    "s3/couch-back.png": 317,
+    "s3/couch-front.png": 217,
+    "s3/plant.png": 256,
+    "s3/clock.png": 153,
+    "s3/desk-back.png": 466,
+    "s3/desk-front.png": 262,
+    "s3/rack.png": 272,
+    "s3/robot.png": 329,
+    "s3/bubble.png": 176,
+    "s3/bubble-bang.png": 189,
+    "s3/bubble-check.png": 208,
+    "s3/bubble-zzz.png": 212,
+    "s3/spark.png": 139,
+    "s3/wall.png": 734,
+    "s3/floor.png": 15122,
+    "s3/mug-claude.png": 159,
+    "s3/mug-codex.png": 159,
+    "s3/mug-pi.png": 159,
+    "s3/mug-opencode.png": 159,
+    "s3/mug-other.png": 159,
+    "s3/mug-plain.png": 159,
+    "s3/shadow.png": 347
+  },
+  "totalBytes": 160662
+}

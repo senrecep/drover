@@ -1,0 +1,46 @@
+{
+  "place": "none",
+  "title": "Office",
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 40,
+    "width": 1100,
+    "height": 0.8
+  },
+  "version": "0.1.0",
+  "description": "Every agent on every machine as a pixel-art character in a room per machine.",
+  "license": "MIT",
+  "palette": [
+    {
+      "title": "Office: demo",
+      "command": "drover-office.demo",
+      "words": "office demo pixel"
+    },
+    {
+      "title": "Office: open as panel window",
+      "command": "drover-office.open-window",
+      "words": "office panel window pixel"
+    },
+    {
+      "title": "Office: toggle animations",
+      "command": "drover-office.toggle-animations",
+      "words": "office animations motion settings"
+    },
+    {
+      "title": "Office: cycle compact (auto, on, off)",
+      "command": "drover-office.cycle-compact",
+      "words": "office compact strip settings"
+    },
+    {
+      "title": "Office: toggle services on the rack",
+      "command": "drover-office.toggle-services",
+      "words": "office services rack launchd systemd cron settings"
+    },
+    {
+      "title": "Office: toggle offline rooms",
+      "command": "drover-office.toggle-offline",
+      "words": "office offline rooms machines settings"
+    }
+  ]
+}

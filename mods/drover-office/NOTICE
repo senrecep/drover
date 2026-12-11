@@ -1,0 +1,37 @@
+drover-office
+
+Copyright (c) 2026 drover-office contributors. MIT License (see the LICENSE file at the repository root).
+
+Art:
+
+Everything in art/ is CC0 1.0. ATTRIBUTION.md lists the packs it is baked from (2dPig's Pixel Office,
+JIK-A-4's MetroCity characters) and the sprites drawn for this mod.
+
+Icons:
+
+ui/settings.svg and ui/maximize-2.svg are from Lucide (https://lucide.dev), ISC License:
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All
+other copyright (c) for Lucide are held by Lucide Contributors 2022. Permission to use,
+copy, modify, and/or distribute this software for any purpose with or without fee is
+hereby granted, provided that the above copyright notice and this permission notice
+appear in all copies.
+ui/close.svg was drawn for drover-files and is MIT, see the LICENSE file at the repository root.
+
+Vendored code:
+
+lib/background.js, lib/tree.js and lib/panel-ui.js are byte-identical copies of files shared by the other
+drover-* mods in this repository (MIT).
+
+Prior art:
+
+No code or art below was copied. These MIT-licensed projects showed what a pixel office for agents
+can look like, and some ideas here come from them: the room per machine, desks that fill as agents
+start, idle agents on the couch, a rack for background work, click to focus.
+
+- zuccs, herdr-office-layout (MIT, "The herdr-office-layout authors")
+- DustyPolk, herdr-office (MIT, 2026)
+- thundermiracle, herdr-ai-office (MIT; two of its files are Apache-2.0, derived from Herdr mods)
+- kevinpardo, world-of-codecraft (MIT)
+- giuliocapecchi, herdr-pets (MIT; its copy of Herdr's sheet-side mod is Apache-2.0)
+- bnhan2710, pixel-hq (MIT; it carries Pond Agents parts, MIT, and Herdr parts, Apache-2.0)
+- pixel-agents-hq, pixel-agents (MIT, Pablo De Lucca). Its art is not used.

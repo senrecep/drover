@@ -280,6 +280,13 @@
                               }
                             },
                             {
+                              "id": "drover-office",
+                              "type": "block",
+                              "content": {
+                                "mod": "drover-office"
+                              }
+                            },
+                            {
                               "id": "drover-projects",
                               "type": "block",
                               "content": {

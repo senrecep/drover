@@ -50,6 +50,10 @@ export const previewPaths = () => [...ITEMS.flatMap((i) => i.dir === "."
   : [`${i.dir}/preview.png`, `dev/docs-src/${i.dir}/preview.png`]),
   ...(fs.existsSync(SHOTS) ? fs.readdirSync(SHOTS).filter((f) => f.endsWith(".png")) : [])
     .map((f) => `dev/docs-src/shots/${f}`)];
+// The office mod's baked pixel art (dev/office-art/bake.mjs): PNGs directly in mods/drover-office/art/s1, s2
+// or s3 (one folder per draw scale), at the repo root, under a total size cap. Everything else binary stays
+// limited to previewPaths().
+export const artPaths = () => ({ match: /^mods\/drover-office\/art\/s[123]\/[\w.-]+\.png$/, cap: 600 * 1024 });
 // The copyright line of the root LICENSE (hand-written at the repo root; the export never writes it).
 export const LICENSE_LINE = `Copyright (c) 2026 ${OWNER}`;
 
@@ -455,7 +459,7 @@ function main() {
   console.log(`files: ${w.written.size}  written: ${w.stats.written}  unchanged: ${w.stats.unchanged}  removed: ${w.stats.removed}  bytes: ${w.stats.bytes}`);
   for (const r of removed) console.log("  removed " + r);
 
-  if (!report(gate(repo, installLines(), { LICENSE: [LICENSE_LINE] }, previewPaths()))) process.exitCode = 1;
+  if (!report(gate(repo, installLines(), { LICENSE: [LICENSE_LINE] }, previewPaths(), artPaths()))) process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

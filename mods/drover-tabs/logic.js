@@ -26,6 +26,7 @@ export const CATALOG = [
   { id: "drover-inbox", mod: "drover-inbox", label: "Inbox", group: "Agents", icon: ICON("inbox") },
   { id: "drover-overview", mod: "drover-overview", label: "Overview", group: "Agents", icon: ICON("activity") },
   { id: "drover-history", mod: "drover-history", label: "History", group: "Agents", icon: ICON("history") },
+  { id: "drover-office", mod: "drover-office", label: "Office", group: "Agents", icon: ICON("building") },
   { id: "drover-ports", mod: "drover-ports", label: "Ports", group: "System", icon: ICON("plug") },
   { id: "drover-projects", mod: "drover-projects", label: "Projects", group: "System", icon: ICON("folder") },
   { id: "drover-sim", mod: "drover-sim", label: "Simulator", group: "System", icon: ICON("smartphone") },
