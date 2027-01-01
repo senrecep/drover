@@ -4,6 +4,8 @@ drover is a layout for [Herdr](https://herdr.dev), the terminal app built for ru
 
 In the sidebar, an agent that finished its turn but still has background work running shows under Background.
 
+The Dock icon counts the agents that wait for you. Cmd-click a path in a terminal and the file opens beside it, at its line. In Review, click a line of the diff to leave a comment, then send all your comments to the agent together.
+
 The mods behind it also install one at a time. If you like your own layout, add the Git dialog or the port list to it and leave the rest.
 
 The mods run on your machine, and on the machines you connected to Herdr. They call programs you already have, such as git, gh, lsof and sqlite3, and pass their arguments as lists. A shell only runs a fixed script or a command you saved yourself. Anything that deletes, merges, pushes, stops a process or sends one message to several agents waits for a second click.
@@ -119,6 +121,8 @@ Each folder has a RECIPE.md that describes the item and what it runs.
 You need Herdr. drover is built and used on macOS. Tests cover the Linux and Windows code paths with stand-in tools, but nobody has run them on those systems yet, and they have the limits listed below. On macOS the tab row leaves room for the window buttons. On Linux and Windows it draws its own minimize, maximize and close buttons.
 
 Keys: every drover shortcut is a `cmd` chord on macOS. Linux and Windows get a Ctrl chord next to each one, because Herdr reads `cmd` as the Super or Windows key there. `cmd-X` becomes `ctrl-shift-X` and `cmd-shift-X` becomes `ctrl-alt-shift-X`, so Go to is `ctrl-shift-k` and Git is `ctrl-alt-shift-g`. `cmd-alt-X` also moves to a `ctrl-alt-shift` chord, because on Windows Ctrl+Alt is AltGr and types characters on many keyboard layouts: Open with is `ctrl-alt-shift-w`, Open in is `ctrl-alt-shift-i`, History `ctrl-alt-shift-y` and Simulator `ctrl-alt-shift-s`. In `keys.json` these extra chords are written with `secondary`, for example `secondary-alt-shift-v`, and `secondary` is Cmd on macOS. So macOS gets them too: Cmd+Alt+Shift chords that do the same as the Cmd ones, and `ctrl-shift-k`, which opens Go to instead of reaching the terminal. Keys inside a single panel, such as save in the viewer, also use `secondary`. The panel keys that were `cmd-alt` stay so on macOS and are `ctrl-alt-shift` elsewhere. If a chord clashes with something you use, change it in `keys.json`. Close tab is `cmd-w` on macOS and `ctrl-shift-w` on Linux and Windows. Both ask twice when an agent in the tab is busy.
+
+Inbox, the Dock count and the status dots need agents that tell Herdr their status. Claude Code does this on its own, unless `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` is set to `1` in its settings or your shell. That setting turns the status off together with the terminal title. Remove it and start the agent again.
 
 The tools each item calls, on macOS and Linux:
 

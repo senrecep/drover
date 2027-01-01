@@ -321,3 +321,37 @@ export function menuItems(t) {
 export const menuHeight = (items) => 16 + items.reduce((h, it) => h + (it ? 30 : 9), 0) + 26;
 
 export { safeJoin, resolve, tilde, basename, parent, isInside, denyReason };
+
+// ---------- when to look again ----------
+
+export const POLL_MS = 10000, TICK_MS = 1000, MIN_GAP_MS = 1000;
+// Whether the shown folder is due. `endedAt`/`took`: the last refresh; `dirty`: the folder watch fired since; `away`:
+// the panel was hidden or the window in the background. A busy agent writes files all the time, so a refresh that
+// took long is followed by a longer pause (four times its length, at most POLL_MS).
+export function refreshDue({ endedAt, took, dirty, away }, now) {
+  if (away) return true;
+  const gap = dirty ? Math.min(POLL_MS, Math.max(MIN_GAP_MS, took * 4)) : POLL_MS;
+  return now - endedAt >= gap || now < endedAt;
+}
+
+// Whether the block showing `mod` is on screen. Not in the layout (an overlay or a pane): shown.
+export function visibleIn(node, mod) {
+  const walk = (n, shown) => {
+    if (!n || typeof n !== "object") return null;
+    const here = shown && !n.hidden;
+    if (n.content?.mod === mod) return here;
+    let found = null;
+    for (const c of n.children ?? []) {
+      const r = walk(c, here && (n.type !== "stack" || n.active == null || n.active === c.id));
+      if (r === true) return true;
+      if (r === false) found = false;
+    }
+    for (const f of n.floating ?? []) {
+      const r = walk(f, here);
+      if (r === true) return true;
+      if (r === false) found = false;
+    }
+    return found;
+  };
+  return walk(node, true) ?? true;
+}

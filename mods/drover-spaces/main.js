@@ -7,11 +7,11 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, agents, panes, machines, run, openOverlay, theme, exec, nextCommand, layout, shared, setShared, props as hostProps } from "herdr";
+import { spaces, agents, panes, machines, run, openOverlay, theme, exec, nextCommand, layout, shared, setShared, setBadge, checking, props as hostProps } from "herdr";
 import { TYPE, SPACE, mono, metaColor, emptyState, iconButton } from "./lib/panel-ui.js";
 import { projectType, parseListing, typeIcon, typeLabel, typeKey, needsLook, TYPE_TTL } from "./lib/projtype.js";
 import { STACK_ID, VIEWS, activeView, agentBadge, sortOf, nextSort, findNode } from "./lib/strip.js";
-import { initial, formatAge, machineOf, reconcileAges, tabChangedAt, pruneKeys, flattenRows, foldable, keyAction } from "./lib/tree.js";
+import { initial, formatAge, machineOf, reconcileAges, tabChangedAt, pruneKeys, twinHints, flattenRows, foldable, keyAction } from "./lib/tree.js";
 
 const STORE = { folded: "folded", ages: "ages" };
 const INDENT = 14;
@@ -47,6 +47,8 @@ export default class DroverSpaces extends View {
     // {strip: true}: the sidebar's Spaces | Agents switch; {tabbed: true}: the list under it, no header.
     const p = hostProps?.() ?? props;
     this.props = p && typeof p === "object" ? p : {};
+    // The strip is there whatever view shows, so it keeps the Dock's badge: how many agents need you.
+    if (this.props.strip && !checking()) cx.timer.every(2000, () => this.badge());
     this.h = cx.focus_handle();
     this.scroll = ScrollHandle.new();
     const folded = load(STORE.folded, []);
@@ -239,6 +241,7 @@ export default class DroverSpaces extends View {
     const s = row.space;
     const selected = s.active && !activeTabShown;
     const on = selected ? t.selected : t.chrome;
+    const twin = this.twins?.get(s.id), hint = twin?.folder ?? (row.folded ? twin?.tab : null);
     const loud = row.folded && (s.status === "blocked" || s.status === "done");
     return this.frame(row, t, { selected })
       .on_click(() => run("space.select", { id: s.id }))
@@ -246,6 +249,8 @@ export default class DroverSpaces extends View {
       .child(this.chevron(row, !row.folded, t, row.folded ? `Show ${s.name}'s tabs` : `Hide ${s.name}'s tabs`))
       .child(this.spaceIcon(s))
       .child(this.name(div().text_size(TYPE.sm).text_color(t.foreground).when(s.active, (el) => el.font_semibold()).child(s.name)))
+      // An open space shows its tabs right below, so their name is only worth repeating while it is folded.
+      .when(Boolean(hint), (el) => el.child(this.branch(hint, 120, t, on)))
       .when(loud, (el) => el.child(div().flex_none().text_size(TYPE.xs).text_color(t[s.status] ?? t.unknown)
         .tooltip(STATUS_WORD[s.status]).accessibility_label(STATUS_WORD[s.status]).child("●")))
       .when(Boolean(s.branch), (el) => el.child(this.branch(s.branch, 120, t, on)))
@@ -363,7 +368,8 @@ export default class DroverSpaces extends View {
   spaceCell(row, t) {
     const s = row.space;
     const type = this.spaceFolder(s) ? this.types.get(typeKey(s.machine, this.spaceFolder(s)))?.type ?? "folder" : "folder";
-    const label = [s.name, s.branch, plural(row.tabs, "tab"), LOUD.has(s.status) ? STATUS_WORD[s.status] : null].filter(Boolean).join(" · ");
+    const twin = this.twins?.get(s.id);
+    const label = [s.name, twin?.folder ?? twin?.tab, s.branch, plural(row.tabs, "tab"), LOUD.has(s.status) ? STATUS_WORD[s.status] : null].filter(Boolean).join(" · ");
     const cursor = this.cursor === row.key && this.h.is_focused();
     return railCell(h_flex().id(`row-${row.key}`).relative().w(RAIL_CELL).h(SPACE.ROW_H).flex_none()
       .items_center().justify_center().rounded(6).cursor_pointer()
@@ -398,6 +404,15 @@ export default class DroverSpaces extends View {
 
   // The strip in the rail: one cell for the shown view; a click shows the other. While Spaces shows,
   // a dot says an agent works, waits or is done.
+  // What the badge says is kept for every copy, so one that starts as another closes sets it again.
+  badge(text = String(agents().filter((a) => a.status === "blocked").length || "")) {
+    if (text === (globalThis.droverBadge ?? "")) return;
+    globalThis.droverBadge = text;
+    setBadge(text || null);
+  }
+
+  async close() { if (this.props?.strip) this.badge(""); }
+
   railStrip(t, shown, count) {
     const v = VIEWS.find((x) => x.id === shown) ?? VIEWS[0];
     const other = VIEWS.find((x) => x.id !== v.id);
@@ -465,6 +480,7 @@ export default class DroverSpaces extends View {
     const firstCwd = new Map();
     for (const r of rows) if (r.kind === "tab" && r.cwd && !firstCwd.has(r.space.id)) firstCwd.set(r.space.id, r.cwd);
     this.firstCwd = firstCwd;
+    this.twins = twinHints(sp, (s) => this.spaceFolder(s));
     this.lookTypes([
       ...sp.map((s) => ({ machine: s.machine, folder: this.spaceFolder(s) })),
       ...rows.filter((r) => r.kind === "tab").map((r) => ({ machine: r.space.machine, folder: r.cwd })),

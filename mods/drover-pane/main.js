@@ -262,11 +262,14 @@ export default class Pane extends View {
       .on_click(() => run("pane.focus", { pane }))
       // The terminal's own right-click menu (drover-terminal-menu, the layout's terminal_menu, at 220×260), so the header
       // and the terminal show the same items.
-      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "drover-terminal-menu", kind: "popup", width: 220, height: 260, props: { tab: "pane", target: { pane, terminal: p.terminal } } }); })
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "drover-terminal-menu", kind: "popup", width: 220, height: 280, props: { tab: "pane", target: { pane, terminal: p.terminal } } }); })
       .child(div().size(16).mr(-4).flex_none().flex().items_center().justify_center().when(Boolean(pic), (el) => el.child(pic)))
       .when(Boolean(name), (el) => el.child(div().min_w(0).truncate().font_medium().text_color(p.focused ? t.foreground : t.muted).child(name)))
       .child(div().relative().flex_1().min_w(0).h_full().ml(6).flex().items_center()
-        .child(div().flex_1().min_w(0).truncate().pr(12).text_color(t.dim).child(folder(p.cwd)))
+        .child(div().min_w(0).truncate().text_color(t.dim).child(folder(p.cwd)))
+        .when(Boolean(p.branch), el => el.child(h_flex().id(`ph-branch-${pane}`).flex_none().max_w(200).pl(8).pr(12).gap(4).items_center().text_color(t.dim)
+          .child(svg("mods/drover-pane/icons/git-branch.svg").size(12).flex_none().text_color(t.dim))
+          .child(div().min_w(0).truncate().child(p.branch))))
         // Over the folder's end, so hovering moves nothing else, as in the agents list and the inbox.
         .when(this.hovered || within(this, [head, ...tools]), el => el.child(h_flex().absolute().top(0).bottom(0).right(0).pl(12).flex_none().gap(4).items_center().bg(t.background)
           .child(this.button(t, `ph-r-${pane}`, "mods/drover-pane/icons/square-split-horizontal.svg", "Split right", () => run("pane.split", { direction: "right", pane }), "pane.split:right"))

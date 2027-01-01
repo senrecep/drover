@@ -50,6 +50,30 @@ export function splitDiff(text) {
   return out;
 }
 
+/** One file's diff section as rows: { k: "@" | " " | "+" | "-", line, text }. `line` is the number
+ *  in the new file, and for a removed row the one in the old file. */
+export function diffRows(section) {
+  const out = [];
+  let oldLine = 0, newLine = 0, inside = false;
+  for (const raw of String(section || "").split("\n")) {
+    const line = raw.replace(/\r$/, ""), h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(line);
+    if (h) {
+      inside = true; oldLine = Number(h[1]); newLine = Number(h[2]);
+      out.push({ k: "@", line: null, text: h[3].trim() });
+    } else if (inside && line[0] === "+") out.push({ k: "+", line: newLine++, text: line.slice(1) });
+    else if (inside && line[0] === "-") out.push({ k: "-", line: oldLine++, text: line.slice(1) });
+    else if (inside && line[0] === " ") { out.push({ k: " ", line: newLine++, text: line.slice(1) }); oldLine++; }
+  }
+  return out;
+}
+
+/** A new file's text as added rows. */
+export function newFileRows(text) {
+  const lines = String(text || "").split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  return lines.map((l, i) => ({ k: "+", line: i + 1, text: l.replace(/\r$/, "") }));
+}
+
 /** cyrb53: a fast 53-bit string hash, as 14 hex digits. */
 export function hash(str, seed = 0) {
   let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
@@ -289,6 +313,26 @@ export function buildPrompt(kind, { root, branch, files, scope }) {
     "Show me the draft and stop.",
   ].join("\n");
 }
+
+const MAX_QUOTE = 160;
+
+/** The message for line comments: [{ path, k, line, code, text }]. The quoted line lets the agent
+ *  find the place after the numbers have moved. */
+export function commentsPrompt(comments, { root, branch }) {
+  const items = comments.map((c, i) => {
+    const code = clean(c.code).trim().slice(0, MAX_QUOTE);
+    return `${i + 1}. ${clean(c.path)}, ${c.k === "-" ? "removed line" : "line"} ${c.line}${code ? `: ${code}` : ""}\n   Comment: ${clean(c.text)}`;
+  });
+  return [
+    `I read the uncommitted changes in the checkout at ${clean(root)}${branch ? ` (branch ${clean(branch)})` : ""} and have ${comments.length === 1 ? "one comment" : `${comments.length} comments`}.`,
+    "Go through each one. If you disagree with a comment or it is unclear, say so instead of guessing. The line numbers are from when I read the diff, so use the quoted line to find the place.",
+    ...items,
+  ].join("\n");
+}
+
+/** Stored comments, with anything malformed left out. */
+export const validComments = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.id === "string"
+  && typeof c.path === "string" && typeof c.text === "string" && typeof c.code === "string" && Number.isInteger(c.line));
 
 // ---------- visibility ----------
 

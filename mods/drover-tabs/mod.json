@@ -14,5 +14,25 @@
   },
   "version": "0.1.0",
   "description": "The tab bar, with buttons that open and close the side panel's pages.",
-  "license": "MIT AND Apache-2.0"
+  "license": "MIT AND Apache-2.0",
+  "palette": [
+    {
+      "title": "Back to the previous tab",
+      "command": "drover-tabs.back",
+      "words": "back previous history navigate",
+      "group": "Go"
+    },
+    {
+      "title": "Forward to the next visited tab",
+      "command": "drover-tabs.forward",
+      "words": "forward history navigate",
+      "group": "Go"
+    },
+    {
+      "title": "Side panel pages",
+      "command": "drover-tabs.panels",
+      "words": "panels side files git review inbox",
+      "group": "Go"
+    }
+  ]
 }
