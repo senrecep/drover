@@ -21,10 +21,14 @@ import { inboxMatches, pickInboxSpace } from "./filter.js";
 import { inboxActions } from "./actions.js";
 import { inboxDrag } from "./drag.js";
 import { inboxRowView } from "./row-view.js";
+import { readAsks } from "./answer.js";
 import { inboxList } from "./list-view.js";
 import { sidebarParts } from "./sidebar.js";
 import { TYPE } from "./lib/panel-ui.js";
 import { BackgroundProbe, eligible, childKinds, bgAny, BG_HOLD, BG_SWEEP } from "./lib/background.js";
+
+// How often (ms) a blocked agent's question is read again, in case it was answered or replaced in the terminal.
+const ASK_SWEEP = 3000;
 
 // A label write render keeps asking for waits this long (ms) after failing.
 const RETRY = 60000;
@@ -77,6 +81,13 @@ export default class Inbox extends View {
     cx.timer.every(1000, (cx) => {
       if (this.ticking) { this.ticking = false; cx.notify(); }
     });
+    // The questions blocked agents wait on (answer.js), by address, and when one last came or went. `asking`: the blocked
+    // cards drawn since the last read. A hidden list draws none, so nothing is read for it.
+    this.asks = new Map();
+    this.asksAt = 0;
+    this.asking = new Set();
+    this.askedAt = 0;
+    if (!checking()) cx.timer.every(500, (cx) => this.sweepAsks(cx));
     // The cards' times (5m, 2h) move on by the minute.
     cx.timer.every(60000, (cx) => cx.notify());
     // Background work under a finished Claude Code turn (lib/background.js): in memory only. Redraw timers already
@@ -100,6 +111,21 @@ export default class Inbox extends View {
         else if (command === "focus") enter(this, cx, "inbox-search");
         cx.notify();
       }
+    });
+  }
+
+  sweepAsks(cx) {
+    if (this.readingAsks || (!this.asking.size && !this.asks.size) || !window()?.active) return;
+    const addrs = [...this.asking], now = Date.now();
+    // A card new to blocked is read at once.
+    if (now - this.askedAt < ASK_SWEEP && addrs.every((a) => this.askedFor?.includes(a))) return;
+    this.askedAt = now;
+    this.askedFor = addrs;
+    this.asking.clear();
+    this.readingAsks = true;
+    cx.spawn(async (cx) => {
+      // Drawn again either way: that says which blocked cards still show.
+      try { await readAsks(this, addrs, cx); } finally { this.readingAsks = false; cx.notify(); }
     });
   }
 

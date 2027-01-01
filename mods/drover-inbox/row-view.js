@@ -12,6 +12,7 @@ import { snoozeButton } from "./snooze.js";
 import { SLIM } from "./list-view.js";
 import { TYPE, mono, metaColor } from "./lib/panel-ui.js";
 import { bgSentence } from "./lib/background.js";
+import { asks, askBlock } from "./answer.js";
 
 // The settle key: this Inbox's own command.
 const settleKey = () => "drover-inbox.settle";
@@ -156,12 +157,15 @@ export function inboxRowView(view, t, model, actions, drag) {
         .child(svg("mods/drover-inbox/icons/check.svg").size(14).flex_none().text_color(lit(id, t.muted)))
         .child("Settle")
         .when(offer, (el) => stop(view, t, id, el, 6)), { action: on ? settleKey() : undefined, delay }))));
+    const question = ghost ? null : askBlock(view, t, a);
+    if (!ghost && asks(a)) view.asking.add(a.address);
     // The card row: 10 and 8 in, rounded-md, its lines 20, 20 and 16 tall, 4 and 2 apart: 78 with all three.
     const base = v_flex().id(`${ghost ? "ghost-" : ""}card-${a.address}`).px(10).py(8).flex_none().rounded(6)
       // A working row recedes until it's hovered or in view.
       .when(!ghost, (el) => el.opacity(running(a) && !woke(a) && !on && !over ? 0.7 : 1).transition("opacity", MOTION));
     return (ghost ? base : row(base, a, details).role("button").accessibility_label(title(a)).on_hover(hover(a))
-      .on_click(open(a)).on_size_change((size) => { view.cardH = size.height / zoom; }))
+      // The height other cards are taken to have: one with its question open is taller.
+      .on_click(open(a)).on_size_change((size) => { if (!question) view.cardH = size.height / zoom; }))
       .when(on, (el) => el.bg(t.selected))
       .when(!on && !ghost && !dragging && !view.sweep?.moved, (el) => el.when(menu, (m) => m.bg(t.hover)).hover((s) => s.bg(t.hover)).active((s) => s.bg(t.selected)))
       .child(h_flex().h(20).gap(6).items_center().text_size(TYPE.xs).text_color(metaColor(t, t.chrome))
@@ -179,6 +183,7 @@ export function inboxRowView(view, t, model, actions, drag) {
         // Truncated in the middle: a branch's start and end tell it apart. A branch is data: mono.
         .child(mono(div().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().text_ellipsis_middle().child(meta)))
         .when(Boolean(marks), (m) => m.child(marks))))
+      .when(Boolean(question), (el) => el.child(question))
       .when(!ghost, (el) => stop(view, t, `card-${a.address}`, el));
   };
 
