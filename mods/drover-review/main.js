@@ -12,9 +12,10 @@ import { exec, spaces, panes, focused, agents, terminals, theme, appHome, readTe
 import {
   gitArgs, parseStatus, parseNumstat, splitDiff, diffSignatures, buildFiles, countLines, EMPTY_TREE,
   parseStore, parseStat, readable, statSig, visibleIn, marksFor, isViewed, setMark, expireMarks, viewedCount, visibleFiles, totals, splitTurns, buildPrompt,
-  diffRows, newFileRows, commentsPrompt, validComments,
+  diffRows, newFileRows, safeRows, commentsPrompt, validComments,
   missingProgram, missingText, pythonCommands, sendArgv, sendFailText, SEND_TIMEOUT_MS,
 } from "./lib/logic.js";
+import { denyReason } from "./lib/guard.js";
 import { TYPE, SPACE, MINUS, mono, metaColor, diffStat, button, panelHeader, sectionLabel, emptyState, noRepoState } from "./lib/panel-ui.js";
 
 const MOD = "drover-review";
@@ -258,13 +259,15 @@ export default class Review extends View {
     const f = this.files?.find((x) => x.path === open.path);
     if (!f) { this.rows = null; return; }
     if (this.rows && this.rows.sig === f.sig) return;
-    if (!f.untracked) { this.rows = { sig: f.sig, list: f.binary ? [] : diffRows(this.sections[f.path]) }; return; }
+    if (denyReason(`${open.root}/${f.path}`)) { this.rows = { sig: f.sig, list: [], denied: true }; return; }
+    const shown = (all) => ({ sig: f.sig, list: safeRows(all.slice(0, MAX_DIFF_ROWS)), total: all.length });
+    if (!f.untracked) { this.rows = shown(f.binary ? [] : diffRows(this.sections[f.path])); return; }
     if (f.binary || f.large) { this.rows = { sig: f.sig, list: [] }; return; }
     const { on } = location();
     cx.spawn(async (cx) => {
       const text = await readTextFile(`${open.root}/${open.path}`, { on }).catch(() => null);
       if (this.open !== open) return;
-      this.rows = { sig: f.sig, list: text == null || text.includes("\0") ? [] : newFileRows(text) };
+      this.rows = shown(text == null || text.includes("\0") ? [] : newFileRows(text));
       cx.notify();
     });
   }
@@ -298,7 +301,8 @@ export default class Review extends View {
   }
 
   syncComments() {
-    const list = validComments(store.get(this.commentsKey, []));
+    const stored = store.get(this.commentsKey, []), list = validComments(stored);
+    if (JSON.stringify(list) !== JSON.stringify(stored)) store.set(this.commentsKey, list);
     if (list.map((c) => c.id).join() === this.comments.map((c) => c.id).join()) return;
     this.comments = list;
     if (this.armed?.kind === "comments") this.armed = null;
@@ -452,10 +456,10 @@ export default class Review extends View {
     const noted = this.comments.filter((c) => c.path === f.path);
     const box = v_flex().gap(6).pb(6);
     if (!list) return box.child(this.dim(t, "Reading the changes…"));
-    if (!list.length) box.child(this.dim(t, "No text changes to show."));
+    if (!list.length) box.child(this.dim(t, this.rows.denied ? "This looks like a credential file, so its lines are not shown." : "No text changes to show."));
     else {
       box.child(mono(v_flex().id(`diff-${i}`).max_h(360).overflow_y_scrollbar().rounded(6).border_1().border_color(t.border).py(4).text_size(TYPE.xs)
-        .children(list.slice(0, MAX_DIFF_ROWS).map((r, j) => {
+        .children(list.map((r, j) => {
           if (r.k === "@") return div().px(8).py(2).text_color(meta).child(r.text ? `… ${r.text}` : "…");
           return h_flex().id(`l-${i}-${j}`).items_start().gap(6).px(8).cursor_pointer().hover((el) => el.bg(t.hover))
             .accessibility_label(`Comment on ${r.k === "-" ? "removed line" : "line"} ${r.line}`)
@@ -465,7 +469,7 @@ export default class Review extends View {
             .child(div().flex_none().w(8).text_color(color[r.k]).child(r.k === "-" ? MINUS : r.k))
             .child(div().flex_1().min_w(0).text_color(color[r.k]).child(r.text.replaceAll("\t", "  ") || " "));
         }))));
-      if (list.length > MAX_DIFF_ROWS) box.child(this.dim(t, `Showing the first ${MAX_DIFF_ROWS} of ${list.length} lines.`));
+      if (this.rows.total > list.length) box.child(this.dim(t, `Showing the first ${list.length} of ${this.rows.total} lines.`));
     }
     if (pick) {
       box.child(this.dim(t, `${pick.k === "-" ? "Removed line" : "Line"} ${pick.line}`))

@@ -3,7 +3,7 @@ import { resolve } from "./lib/paths.js";
 import { validSlot } from "./reload.js";
 import { denyReason } from "./lib/guard.js";
 
-export const LINK_PANES_KEY = "drover-viewer.links"; // {tab: {slot, pane}}, the viewer each tab opened from a link
+export const LINK_PANES_KEY = "drover-viewer.link-panes"; // {tab: {slot, pane}}, the viewer each tab opened from a link
 
 // Types another app shows better than this viewer. With a line number the click still means the source.
 const ELSEWHERE = /\.(html?|pdf|docx?|xlsx?|pptx?|pages|numbers|key|zip|t?gz|bz2|xz|7z|rar|dmg|pkg|iso|app|exe|msi|deb|rpm|apk|ipa|aab|mp[34]|m4[av]|mov|mkv|webm|avi|wav|ogg|flac|ttf|otf|woff2?|wasm|so|dylib|dll|class|jar|pyc)$/i;
