@@ -3,6 +3,9 @@ import { focusAgent, focusPane } from "./zoom.js";
 import { detailsFor } from "./details.js";
 import { placeOf } from "./project.js";
 
+// The copy that opened the last dialog (Clear, Custom snooze): one at a time, and its answer is for that copy's list.
+export const asked = { by: null };
+
 export function inboxActions(view, model) {
   const { every, viewing, term, napUntil, wake, state, settledAt, busy, pinned, out, busyRows, sp, ps, put } = model;
   // A row moving away from under the pointer reports no leave.
@@ -80,6 +83,7 @@ export function inboxActions(view, model) {
       // A dialog covers the card, and nothing reports leaving it until the pointer moves.
       view.napMenu = view.hovered = view.hot = null;
       detailsFor(view, null, cx);
+      asked.by = view;
       openOverlay({ mod: "drover-inbox", kind: "dialog", frame: "none", width: 384, props: { customSnooze: a.address } });
       return;
     }

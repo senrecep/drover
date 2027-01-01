@@ -5,6 +5,7 @@ import { glow, tip } from "./tip.js";
 import { MOTION, planMotion, flying } from "./motion.js";
 import { stop } from "./focus.js";
 import { inboxTop } from "./filter.js";
+import { asked } from "./actions.js";
 import { FIRST, MORE } from "./row-model.js";
 import { TYPE, mono, metaColor, emptyState } from "./lib/panel-ui.js";
 
@@ -131,6 +132,7 @@ export function inboxList(view, t, model, actions, drag, draw, cx) {
     .on_click((_e, cx) => {
       cx.stop_propagation();
       view.hot = null; // The dialog covers it, before the pointer can report leaving it.
+      asked.by = view;
       const ask = {
         title: `Close ${doomed.length} terminal${doomed.length === 1 ? "" : "s"}?`,
         detail: "This ends the terminals of your settled agents. The tab you're on stays.",

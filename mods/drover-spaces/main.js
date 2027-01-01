@@ -7,10 +7,11 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, agents, panes, machines, run, openOverlay, theme, exec, nextCommand, layout, shared, setShared, setBadge, checking, props as hostProps } from "herdr";
+import { spaces, agents, terminals, panes, machines, run, openOverlay, theme, exec, nextCommand, layout, shared, setShared, setBadge, checking, props as hostProps } from "herdr";
 import { TYPE, SPACE, mono, metaColor, emptyState, iconButton } from "./lib/panel-ui.js";
 import { projectType, parseListing, typeIcon, typeLabel, typeKey, needsLook, TYPE_TTL } from "./lib/projtype.js";
-import { STACK_ID, VIEWS, activeView, agentBadge, sortOf, nextSort, findNode } from "./lib/strip.js";
+import { STACK_ID, viewsIn, activeView, agentBadge, sortOf, nextSort, findNode } from "./lib/strip.js";
+import { ownStatus, subAgents, treeStatus } from "./lib/agent-tree.js";
 import { initial, formatAge, machineOf, reconcileAges, tabChangedAt, pruneKeys, twinHints, flattenRows, foldable, keyAction } from "./lib/tree.js";
 
 const STORE = { folded: "folded", ages: "ages" };
@@ -25,9 +26,12 @@ const SPLIT_ICON = "mods/drover-spaces/icons/split.svg";
 // sidebar's width, so a fold and a drag both land here. No sidebar in the layout reads as wide.
 const RAIL_BELOW = 160;
 const RAIL_CELL = 32;
-const VIEW_ICON = { spaces: "folder", agents: "terminal" };
+const VIEW_ICON = { spaces: ICON("folder"), agents: ICON("terminal"), inbox: "mods/drover-spaces/icons/inbox.svg" };
+// Under this the strip's three labels don't fit: the tabs not shown draw their icon instead.
+const TIGHT = 264;
 const LOUD = new Set(["working", "blocked", "done"]);
-const narrow = () => (findNode(layout(), "sidebar")?.size?.px ?? Infinity) < RAIL_BELOW;
+const sidebarWidth = () => findNode(layout(), "sidebar")?.size?.px ?? Infinity;
+const narrow = () => sidebarWidth() < RAIL_BELOW;
 // A rail cell, centered in the full width so it sits in the middle at any rail width.
 const railCell = (el) => h_flex().w_full().flex_none().justify_center().child(el);
 // A status dot over a cell's corner, inside the cell's bounds.
@@ -44,7 +48,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export default class DroverSpaces extends View {
   init(props, cx) {
-    // {strip: true}: the sidebar's Spaces | Agents switch; {tabbed: true}: the list under it, no header.
+    // {strip: true}: the sidebar's Spaces | Agents | Inbox switch; {tabbed: true}: the list under it, no header.
     const p = hostProps?.() ?? props;
     this.props = p && typeof p === "object" ? p : {};
     // The strip is there whatever view shows, so it keeps the Dock's badge: how many agents need you.
@@ -402,7 +406,7 @@ export default class DroverSpaces extends View {
     return rows.map((r) => (r.kind === "machine" ? this.machineCell(r, t) : this.spaceCell(r, t)));
   }
 
-  // The strip in the rail: one cell for the shown view; a click shows the other. While Spaces shows,
+  // The strip in the rail: one cell for the shown view; a click shows the next. While Spaces shows,
   // a dot says an agent works, waits or is done.
   // What the badge says is kept for every copy, so one that starts as another closes sets it again.
   badge(text = String(agents().filter((a) => a.status === "blocked").length || "")) {
@@ -413,18 +417,18 @@ export default class DroverSpaces extends View {
 
   async close() { if (this.props?.strip) this.badge(""); }
 
-  railStrip(t, shown, count) {
-    const v = VIEWS.find((x) => x.id === shown) ?? VIEWS[0];
-    const other = VIEWS.find((x) => x.id !== v.id);
-    const total = { spaces: spaces().length, agents: agents().length };
+  railStrip(t, shown, count, views) {
+    const i = Math.max(0, views.findIndex((x) => x.id === shown)), v = views[i];
+    const other = views[(i + 1) % views.length];
+    const total = { spaces: spaces().length, agents: agents().length, inbox: count.inbox.count };
     const label = `${v.label} (${total[v.id]})`;
-    const badge = count.agents.status;
+    const badge = agentBadge(agents()).status;
     return h_flex().id("drover-strip").size_full().items_center().justify_center().bg(t.chrome).role("tab_list")
       .child(h_flex().id(`view-${v.id}`).relative().w(RAIL_CELL).h(24).flex_none().items_center().justify_center()
         .rounded(6).cursor_pointer().bg(t.selected)
         .role("tab").tooltip(label).accessibility_label(`${label}. Show ${other.label.toLowerCase()}`)
         .on_click((_e, cx) => { run("layout.select", { stack: STACK_ID, child: other.id }); cx.notify(); })
-        .child(svg(ICON(VIEW_ICON[v.id])).size(14).flex_none().text_color(t.foreground))
+        .child(svg(VIEW_ICON[v.id]).size(14).flex_none().text_color(t.foreground))
         .when(v.id === "spaces" && Boolean(badge), (el) => el.child(cornerDot(t[badge] ?? t.unknown, t, 6))));
   }
 
@@ -435,21 +439,31 @@ export default class DroverSpaces extends View {
   renderStrip() {
     const t = theme();
     const shown = activeView(layout());
-    const badge = agentBadge(agents());
-    const count = { spaces: { status: null, count: spaces().length }, agents: badge };
-    if (narrow()) return this.railStrip(t, shown, count);
+    const views = viewsIn(layout());
+    // Who needs you, as Inbox says it: a failed turn or a stuck sub-agent counts too.
+    const all = terminals(), under = subAgents(agents(), all);
+    const needs = new Set(agents().filter((a) => treeStatus(ownStatus(a.status, a.address, all), under(a.address)) === "blocked"));
+    const waiting = needs.size;
+    // With an Inbox, those who need you are counted there, and Agents says what the rest do.
+    const rest = views.some((v) => v.id === "inbox") ? agents().filter((a) => !needs.has(a)) : agents();
+    const count = { spaces: { status: null, count: spaces().length }, agents: agentBadge(rest),
+      inbox: { status: waiting ? "blocked" : null, count: waiting } };
+    if (narrow()) return this.railStrip(t, shown, count, views);
+    const tight = views.length > 2 && sidebarWidth() < TIGHT;
     const tab = (v) => {
       const on = v.id === shown;
       const c = count[v.id];
-      const word = c.status ? STATUS_WORD[c.status] : null;
+      const word = c.status === "blocked" && c.count > 1 ? "need you" : c.status ? STATUS_WORD[c.status] : null;
       const label = `${v.label}${c.count ? `, ${word ? `${c.count} ${word.toLowerCase()}` : c.count}` : ""}`;
       return h_flex().id(`view-${v.id}`).h(24).px(8).gap(6).flex_none().items_center().rounded(6).cursor_pointer()
         .role("tab").accessibility_label(label).tooltip(label)
         .when(on, (el) => el.bg(t.selected))
         .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
         .on_click((_e, cx) => { if (!on) run("layout.select", { stack: STACK_ID, child: v.id }); cx.notify(); })
-        .child(div().text_size(TYPE.sm).font_semibold().text_color(on ? t.foreground : metaColor(t, t.chrome)).child(v.label))
-        .when(Boolean(c.status), (el) => el.child(div().size(6).flex_none().rounded(3).bg(t[c.status] ?? t.unknown)))
+        .child(tight && !on ? svg(VIEW_ICON[v.id]).size(14).flex_none().text_color(metaColor(t, t.chrome))
+          : div().text_size(TYPE.sm).font_semibold().text_color(on ? t.foreground : metaColor(t, t.chrome)).child(v.label))
+        // Inbox counts one thing only, in its color: no dot.
+        .when(Boolean(c.status) && v.id !== "inbox", (el) => el.child(div().size(6).flex_none().rounded(3).bg(t[c.status] ?? t.unknown)))
         .when(c.count > 0, (el) => el.child(mono(div().text_size(TYPE.xs)
           .text_color(c.status === "blocked" ? t.blocked : metaColor(t, on ? t.selected : t.chrome)).child(String(c.count)))));
     };
@@ -459,7 +473,7 @@ export default class DroverSpaces extends View {
       ? iconButton({ id: "agents-sort", icon: ICON(sort.icon), label: `Sorted: ${sort.label}. Sort ${next.label.toLowerCase()}`, onClick: () => setShared("agents.sort", next.id) }, t)
       : iconButton({ id: "spaces-new", icon: ICON("plus"), label: "New space", onClick: () => run("space.new") }, t);
     return h_flex().id("drover-strip").size_full().px(6).gap(2).items_center().bg(t.chrome).role("tab_list")
-      .children(VIEWS.map(tab))
+      .children(views.map(tab))
       .child(div().flex_1())
       .child(action);
   }

@@ -18,12 +18,13 @@ import { stopsInit, stopsEnd, focusRoot, enter } from "./focus.js";
 import { FIRST, trackInboxRows, inboxInView, inboxFields, inboxSections } from "./row-model.js";
 import { DAY, initCustom, customView } from "./snooze.js";
 import { inboxMatches, pickInboxSpace } from "./filter.js";
-import { inboxActions } from "./actions.js";
+import { inboxActions, asked } from "./actions.js";
 import { inboxDrag } from "./drag.js";
 import { inboxRowView } from "./row-view.js";
 import { readAsks } from "./answer.js";
 import { inboxList } from "./list-view.js";
 import { sidebarParts } from "./sidebar.js";
+import { narrow, inboxRail } from "./rail.js";
 import { TYPE } from "./lib/panel-ui.js";
 import { BackgroundProbe, eligible, childKinds, bgAny, BG_HOLD, BG_SWEEP } from "./lib/background.js";
 
@@ -32,6 +33,14 @@ const ASK_SWEEP = 3000;
 
 // A label write render keeps asking for waits this long (ms) after failing.
 const RETRY = 60000;
+
+// The sidebar's copy and the side panel's can both show, and the settle key reaches each. It toggles, so only the first to hear it acts.
+let settledAt = 0;
+function taken() {
+  const now = Date.now(), again = now - settledAt < 50;
+  if (!again) settledAt = now;
+  return again;
+}
 
 export default class Inbox extends View {
   async close() { stopsEnd(this); }
@@ -103,9 +112,10 @@ export default class Inbox extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
-        if (command === "settle") /** @type {any} */ (this).settleKey?.(cx);
-        else if (command === "clear") /** @type {any} */ (this).clearSettled?.();
-        else if (command.startsWith("custom-snooze:")) /** @type {any} */ (this).customSnooze?.(command.slice("custom-snooze:".length), cx);
+        // Clear closes what the asking copy listed: the other may be filtered to other spaces.
+        if (command === "clear") { if (asked.by === this) /** @type {any} */ (this).clearSettled?.(); }
+        else if (command === "settle") { if (!taken()) /** @type {any} */ (this).settleKey?.(cx); }
+        else if (command.startsWith("custom-snooze:")) { if (asked.by === this) /** @type {any} */ (this).customSnooze?.(command.slice("custom-snooze:".length), cx); }
         else if (command === "undo") this.undo(cx);
         // pane.go onto this list (mod.json's "focusable"): the keyboard starts at Search.
         else if (command === "focus") enter(this, cx, "inbox-search");
@@ -250,7 +260,8 @@ export default class Inbox extends View {
     }
     this.inView = inView;
     // A space that's gone reads as all; its id stays stored, so the scope returns with it.
-    const scope = this.scope.filter((id) => sp.some((s) => s.id === id));
+    // The rail has no room to say it's filtered, so it shows every space.
+    const scope = narrow(props(), layout()) ? [] : this.scope.filter((id) => sp.some((s) => s.id === id));
     const term = new Map(all.map((k) => [k.address, k]));
     // The key reports an explicit return; a label cleared by Undo, even in another window, keeps its place.
     const unsettled = shared("drover-inbox.unsettled") ?? {};
@@ -368,12 +379,13 @@ export default class Inbox extends View {
     const t = theme(), zoom = Number(settings()?.zoom) || 1;
     const model = this.compute(cx, false);
     const actions = inboxActions(this, model);
+    if (narrow(props(), layout())) return focusRoot(this, inboxRail(this, t, model, actions.go));
     const drag = inboxDrag(this, t, model, actions);
     this.publishRows([...model.pinned, ...model.out, ...model.busyRows, ...model.napRows, ...drag.rows], model.inView,
       [...model.pinned, ...model.out, ...model.work, ...model.nap, ...model.put]);
     const draw = inboxRowView(this, t, model, actions, drag);
     const { top, list } = inboxList(this, t, model, actions, drag, draw, cx);
-    const tree = drag.root(v_flex().id("drover-inbox-root").relative().size_full().min_h(0).bg(t.background).text_size(TYPE.md)
+    const tree = drag.root(v_flex().id("drover-inbox-root").relative().size_full().min_h(0).bg(props()?.tabbed ? t.chrome : t.background).text_size(TYPE.md)
       .on_size_change((size) => { this.height = size.height / zoom; this.width = size.width / zoom; }))
       .child(top).child(list);
     const ghost = drag.ghost(draw);

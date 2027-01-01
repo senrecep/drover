@@ -22,7 +22,7 @@ Happy with your own layout? Add the Git dialog or the port list to it and leave 
 
 ## What you get
 
-- **Answer agents from one place.** When an agent stops to ask something, its Inbox card shows the question, with buttons for the simple answers. The Dock icon counts the agents that wait for you.
+- **Answer agents from one place.** When an agent stops to ask something, its Inbox card shows the question, with buttons for the simple answers. Inbox sits in the sidebar next to Spaces and Agents, and in the side panel. The Dock icon counts the agents that wait for you.
 - **See what is still running.** An agent that finished its turn but still has background work running shows under Background in the sidebar.
 - **Review like a pull request.** Click a line of the diff in Review to leave a comment, then send all your comments to the agent together.
 - **Jump from output to code.** Cmd-click a path in a terminal and the file opens beside it, at its line.

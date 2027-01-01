@@ -11,8 +11,8 @@ The window has no title bar. On macOS the window buttons sit at 12, 16; on Linux
 The sidebar is 268px wide on the theme's chrome background. It can shrink to 44px or grow to 480px. From the top:
 
 - A 46px brand block from Herdr's `workspace-chrome` mod. You drag the window by it.
-- A 34px strip with one tab per sidebar view, Spaces and Agents, plus the sort control.
-- The view itself. Spaces shows each space with its project type's icon, its open tabs under it, the panes of a split tab, and each agent with how long it has been in its status. Agents shows the agents grouped or by priority, sub-agents under their parent. When a Claude Code agent's turn ends but its footer still shows background work, or a helper terminal it started is still running, Agents lists it under Background with a ring, and the Inbox keeps its row with a Background pill for up to 5 minutes instead of releasing it as done.
+- A 34px strip with one tab per sidebar view, Spaces, Agents and Inbox, plus the sort control. The number on Inbox counts the agents that need you. When the sidebar is narrower than 264px, the tabs you are not on show an icon instead of their name.
+- The view itself. Spaces shows each space with its project type's icon, its open tabs under it, the panes of a split tab, and each agent with how long it has been in its status. Agents shows the agents grouped or by priority, sub-agents under their parent. Inbox is the same list as the panel page, with its own search and space filter. When a Claude Code agent's turn ends but its footer still shows background work, or a helper terminal it started is still running, Agents lists it under Background with a ring, and the Inbox keeps its row with a Background pill for up to 5 minutes instead of releasing it as done.
 - A 69px footer, again from `workspace-chrome`.
 
 The work area starts with the 42px tab row. The tab bar takes the width. Next to the tabs are pinned buttons for side panel pages, a Panels button, a small chip with the lines added and removed against HEAD, and a centered title with the space and its branch, which hides first when the tabs need the room. At the right end a 108px block holds the run button for your saved commands and a menu arrow beside it.
@@ -33,7 +33,7 @@ Agent status uses the theme's status colors. In the sidebar a tab carries a dot 
 - The run button starts the command you ran last, through `sh -c`, in a new tab in the focused folder. Its arrow lists the others and lets you add or edit one. The list is shared state, so every window sees it.
 - A pane header's sub-agent count opens a list of everything that agent started, each with its own status.
 - When the tabs don't fit, the ones out of sight sit behind a chip that says how many there are. Click it for the list.
-- An agent that waits for you has a card in Inbox with its question and one button per choice. A click picks that choice in the agent's own prompt, after checking that the same question is still on screen. When it asks for a permission, only a plain yes or no gets a button. Choices that need typing, or that allow more than this once ("don't ask again", "always allow"), don't; open the agent for those. The Dock icon counts the waiting agents.
+- An agent that waits for you has a card in Inbox, in the sidebar and in the side panel, with its question and one button per choice. A click picks that choice in the agent's own prompt, after checking that the same question is still on screen. When it asks for a permission, only a plain yes or no gets a button. Choices that need typing, or that allow more than this once ("don't ask again", "always allow"), don't; open the agent for those. The Dock icon counts the waiting agents.
 - Cmd-click a path in a terminal (Ctrl-click on Linux and Windows) to open it in a viewer beside that terminal, at its line. The next one reuses that viewer.
 - In Review, clicking a file name opens its diff, and clicking a line there adds a comment. Send shows the prompt first and a second click sends it.
 - Right-clicking a terminal opens Herdr's menu with one extra item, Open selection, which hands the selected text to the Open with chooser. Right-clicking a pane header opens drover's pane menu (drover-terminal-menu); its Close pane still acts on one click.
@@ -63,6 +63,7 @@ root (row, titlebar none, traffic_lights [12,16], terminal_padding [14,12], canv
           sidebar-views (stack, active spaces)
             spaces       drover-spaces {tabbed: true}
             agents       drover-agent-tree {tabbed: true}
+            inbox        drover-inbox {tabbed: true}
         sidebar-footer workspace-chrome {footer: true}, 69px
       work (column)
         tabs (row, 42px, window_drag)
@@ -105,7 +106,7 @@ What the layout's mods touch, in one place. The single items have their own RECI
 ## Done when
 
 - The window shows the sidebar, the 42px tab row, framed panes with 28px headers and the 28px status row, and no title bar.
-- The sidebar's strip switches between Spaces and Agents, and the tab of a working agent shows a dot in the working color.
+- The sidebar's strip switches between Spaces, Agents and Inbox, and the tab of a working agent shows a dot in the working color.
 - `cmd-shift-b` (`ctrl-alt-shift-b` on Linux and Windows) opens the 368px side panel on Files and closes it again.
 - `cmd-shift-v`, `cmd-shift-e`, `cmd-alt-y` and `cmd-alt-s` each open their page in the panel.
 - Panels lists all sixteen pages, and pinning one adds its button to the tab bar.
