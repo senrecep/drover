@@ -70,6 +70,16 @@
                               "tabbed": true
                             }
                           }
+                        },
+                        {
+                          "id": "inbox",
+                          "type": "block",
+                          "content": {
+                            "mod": "drover-inbox",
+                            "props": {
+                              "tabbed": true
+                            }
+                          }
                         }
                       ],
                       "active": "spaces",

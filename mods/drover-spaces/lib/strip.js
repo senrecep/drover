@@ -1,11 +1,12 @@
-// The sidebar's view strip: which list the layout's stack shows (Spaces or Agents), and what the
-// Agents tab says while hidden. Pure: no Herdr or gpui imports.
+// The sidebar's view strip: which list the layout's stack shows (Spaces, Agents or Inbox), and
+// what the Agents and Inbox tabs say while hidden. Pure: no Herdr or gpui imports.
 
-/** The stack the strip switches, and its two children, by layout id. */
+/** The stack the strip switches, and its children, by layout id. */
 export const STACK_ID = "sidebar-views";
 export const VIEWS = Object.freeze([
   { id: "spaces", label: "Spaces" },
   { id: "agents", label: "Agents" },
+  { id: "inbox", label: "Inbox" },
 ]);
 
 /** The layout node with `id` (depth first), or null. */
@@ -17,6 +18,12 @@ export function findNode(root, id) {
     if (f) return f;
   }
   return null;
+}
+
+/** The views to offer: Inbox only when the layout's stack has it. */
+export function viewsIn(root, stackId = STACK_ID) {
+  const stack = findNode(root, stackId);
+  return VIEWS.filter((v) => v.id !== "inbox" || stack?.children?.some((c) => c.id === v.id));
 }
 
 /** The view the stack shows: its `active` child when that is one of ours, else the first. */

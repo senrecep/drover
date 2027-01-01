@@ -91,6 +91,7 @@ export function inboxTop(view, t, model) {
         .when(found.length > 0, (el) => el.child(scrollList(view, "inbox-scope-list", { count: found.length, row: SCOPE_ROW, at: view.scopeAt, height: Math.min(found.length, SCOPE_SHOWN) * SCOPE_ROW,
           draw: (i) => choice(found[i], i), wheeled: (keep) => { view.scopeAt = keep; } })))
         .when(found.length === 0, (el) => el.child(div().p(8).text_center().line_height("20px").text_color(metaColor(t, t.popover)).child("No matching spaces.")))));
+  // {tabbed: true}, in the sidebar: the strip above names it, so no header.
   // The header names the panel and carries the two creating actions; Search and the space filter are a body row under it.
   const nope = [...model.pinned, ...model.out, ...model.busyRows].filter((a) => model.state(a) === "blocked").length;
   const newSpace = (cx) => {
@@ -115,5 +116,5 @@ export function inboxTop(view, t, model) {
       .child(svg("mods/drover-inbox/icons/search.svg").size(16).flex_none().text_color(lit("inbox-search", metaColor(t, t.chrome))))
       .child(div().child("Search"))))
     .child(tip(view, t, "inbox-scope", "Filter by space", filter, { off: view.scopeOpen, hint: "Shift+click to pick several", below: true }));
-  return v_flex().id("inbox-top").flex_none().child(header).child(find);
+  return v_flex().id("inbox-top").flex_none().when(!props()?.tabbed, (el) => el.child(header)).child(find);
 }
