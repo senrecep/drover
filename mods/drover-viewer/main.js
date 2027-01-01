@@ -775,6 +775,11 @@ export default class Viewer extends View {
   // Remote files: a checksum (or the size) every few seconds; slower after failures, paused after many.
   async pollRemote(cx, wg) {
     if (!this.watching(wg)) return;
+    // Nobody is looking: keep the timer, skip the command on the other machine. The first look sets the baseline.
+    if (this.sig !== undefined && window()?.active === false) {
+      cx.timer.after(pollDelay(0), (cx) => cx.spawn(async (cx) => { await this.pollRemote(cx, wg); cx.notify(); }));
+      return;
+    }
     const sig = await this.remoteSig().catch(() => null);
     if (!this.watching(wg)) return;
     if (sig === null) this.pollFails++;

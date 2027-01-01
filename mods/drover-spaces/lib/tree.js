@@ -289,3 +289,30 @@ export function keyAction(rows, cursor, key) {
   }
   return null;
 }
+
+/**
+ * What tells spaces with the same name on one machine apart: space id -> { folder } or { tab }. Their folders when no other
+ * of them has the same one (its last part, or its parent's when that is the name itself), else the first tab's name.
+ */
+export function twinHints(spaces, folderOf = (s) => s.folder) {
+  const groups = new Map(), out = new Map();
+  for (const s of spaces) {
+    const key = JSON.stringify([s.machine ?? null, s.name]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  for (const twins of groups.values()) {
+    if (twins.length < 2) continue;
+    for (const s of twins) {
+      const folder = folderOf(s), own = baseName(folder);
+      if (own && !twins.some((x) => x !== s && folderOf(x) === folder)) {
+        const parent = baseName(String(folder).replace(/\/+$/, "").split("/").slice(0, -1).join("/"));
+        const hint = own === s.name ? parent : own;
+        if (hint) { out.set(s.id, { folder: hint }); continue; }
+      }
+      const tab = s.tabs?.[0]?.name;
+      out.set(s.id, { tab: tab && !/^tb\d+$/.test(tab) ? tab : `#${s.index}` });
+    }
+  }
+  return out;
+}

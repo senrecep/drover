@@ -1,16 +1,18 @@
 // Review: the focused space's checkout in a narrow panel. Changed files with viewed marks,
-// the files the agent touched in its latest turns, and two drafting prompts for that agent.
+// each file's diff with comments on its lines, the files the agent touched in its latest turns,
+// and two drafting prompts for that agent.
 // Read-only outside its own folder. Programs it runs:
 //   git (read-only argv, see lib/logic.js) on focus change, every 10 s, and on the Refresh icon;
 //   python3 -I probe.py (py -3 -I on Windows; bounded transcript read) on focus change, every 20 s, and on the Refresh icon;
-//   hc send <agent> <prompt> only on the second click of a draft button.
+//   hc send <agent> <prompt> only on the second click of a draft button or of Send comments.
 
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, spaces, panes, focused, agents, terminals, theme, appHome, readTextFile, writeTextFile, window, layout } from "herdr";
 import {
   gitArgs, parseStatus, parseNumstat, splitDiff, diffSignatures, buildFiles, countLines, EMPTY_TREE,
   parseStore, parseStat, readable, statSig, visibleIn, marksFor, isViewed, setMark, expireMarks, viewedCount, visibleFiles, totals, splitTurns, buildPrompt,
+  diffRows, newFileRows, commentsPrompt, validComments,
   missingProgram, missingText, pythonCommands, sendArgv, sendFailText, SEND_TIMEOUT_MS,
 } from "./lib/logic.js";
 import { TYPE, SPACE, MINUS, mono, metaColor, diffStat, button, panelHeader, sectionLabel, emptyState, noRepoState } from "./lib/panel-ui.js";
@@ -23,6 +25,7 @@ const EVERY = 10_000;
 const TURNS = 5;
 const MAX_ROWS = 300;
 const MAX_UNTRACKED_READS = 100;
+const MAX_DIFF_ROWS = 400;
 const STAT_FORMATS = [["-f", "%HT|%z|%m"], ["-c", "%F|%s|%Y"]]; // BSD, then GNU
 const live = () => visibleIn(layout(), MOD) && window().active;
 
@@ -64,6 +67,10 @@ export default class Review extends View {
     this.again = { git: false, turns: false }; // a load was asked for while one ran
     this.dormant = false; // hidden or in a background window: not polling
     this.ticks = 0;
+    this.open = null; // the file whose diff is shown: { root, path }
+    this.pick = null; // the line being commented on: { root, key, path, k, line, code }
+    this.input = InputState.new({ placeholder: "Comment, then Enter" });
+    this.input.on("submit", (_e, cx) => this.addComment(cx));
     this.tasks = [cx.timer.every(EVERY, (cx) => {
       if (!live()) { this.dormant = true; return; }
       if (this.dormant) { this.dormant = false; this.loadGit(cx, true); this.loadTurns(cx, true); return; }
@@ -86,6 +93,7 @@ export default class Review extends View {
     this.root = null; this.branch = null; this.files = null; this.gitError = null; this.noRepo = false;
     this.turns = null; this.session = null; this.turn = null;
     this.armed = null; this.note = null; this.copied = null;
+    this.sections = {}; this.rows = null; this.comments = []; this.commentsKey = null;
   }
 
   checkContext(cx) {
@@ -127,13 +135,18 @@ export default class Review extends View {
         const full = await git("diff", [base], root);
         for (const r of [status, numstat, full]) if (r.code !== 0) throw new Error("git failed");
         const st = parseStatus(status.stdout), ns = parseNumstat(numstat.stdout);
-        const sigs = diffSignatures(ns, splitDiff(full.stdout));
+        const sections = splitDiff(full.stdout), sigs = diffSignatures(ns, sections);
         const untracked = await this.untrackedInfo(root, on, st.filter((s) => s.untracked).map((s) => s.path), git);
         if (key !== this.key) return;
         this.root = root;
+        // The same path on two machines is two repos.
+        this.commentsKey = on ? `comments:${on}:${root}` : `comments:${root}`;
+        this.syncComments();
+        this.sections = ns.length === sections.length ? Object.fromEntries(ns.map((f, i) => [f.path, sections[i]])) : {};
         this.branch = branch.code === 0 ? branch.stdout.trim() || null : null;
         this.files = buildFiles(st, ns, sigs, untracked);
         this.gitError = null; this.noRepo = false;
+        this.loadRows(cx);
         const files = this.files, expired = expireMarks(this.marks, root, files);
         if (expired) { this.marks = expired; this.persist((s) => expireMarks(s, root, files), cx); }
       } catch (e) {
@@ -228,6 +241,70 @@ export default class Review extends View {
     cx.notify();
   }
 
+  // ---------- diff and comments ----------
+
+  toggleDiff(file, cx) {
+    const shown = this.open?.root === this.root && this.open.path === file.path;
+    this.open = shown ? null : { root: this.root, path: file.path };
+    this.rows = null;
+    this.loadRows(cx);
+    cx.notify();
+  }
+
+  // The open file's rows, read again only when its signature changed.
+  loadRows(cx) {
+    const open = this.open;
+    if (!open || open.root !== this.root) return;
+    const f = this.files?.find((x) => x.path === open.path);
+    if (!f) { this.rows = null; return; }
+    if (this.rows && this.rows.sig === f.sig) return;
+    if (!f.untracked) { this.rows = { sig: f.sig, list: f.binary ? [] : diffRows(this.sections[f.path]) }; return; }
+    if (f.binary || f.large) { this.rows = { sig: f.sig, list: [] }; return; }
+    const { on } = location();
+    cx.spawn(async (cx) => {
+      const text = await readTextFile(`${open.root}/${open.path}`, { on }).catch(() => null);
+      if (this.open !== open) return;
+      this.rows = { sig: f.sig, list: text == null || text.includes("\0") ? [] : newFileRows(text) };
+      cx.notify();
+    });
+  }
+
+  pickLine(path, row, cx) {
+    this.pick = { root: this.root, key: this.commentsKey, path, k: row.k, line: row.line, code: row.text };
+    this.input.focus();
+    cx.notify();
+  }
+
+  addComment(cx) {
+    const p = this.pick, text = this.input.value().trim();
+    if (!p || p.key !== this.commentsKey || !text) return;
+    const { root, key, ...at } = p;
+    this.editComments(key, (list) => [...list, { id: `${Date.now()}-${list.length}`, ...at, text }]);
+    this.cancelPick(cx);
+  }
+
+  cancelPick(cx) {
+    this.pick = null;
+    this.input.set_value("");
+    this.input.blur();
+    cx.notify();
+  }
+
+  // Kept in localStorage, so a reload or another space does not lose them before they are sent.
+  // Another open Review may have changed the list, so an edit starts from what is stored.
+  editComments(key, edit) {
+    store.set(key, edit(validComments(store.get(key, []))));
+    if (key === this.commentsKey) this.syncComments();
+  }
+
+  syncComments() {
+    const list = validComments(store.get(this.commentsKey, []));
+    if (list.map((c) => c.id).join() === this.comments.map((c) => c.id).join()) return;
+    this.comments = list;
+    if (this.armed?.kind === "comments") this.armed = null;
+    if (this.note?.kind === "comments") this.note = null;
+  }
+
   // ---------- transcript ----------
 
   loadTurns(cx, force = false) {
@@ -264,9 +341,10 @@ export default class Review extends View {
 
   // ---------- drafts ----------
 
+  // The focused agent of the space, or its only one.
   target() {
-    const list = spaceAgents();
-    return list.length === 1 ? list[0] : null;
+    const list = spaceAgents(), f = focused();
+    return list.find((a) => a.address === f?.terminal) ?? (list.length === 1 ? list[0] : null);
   }
 
   scopeFiles() {
@@ -277,14 +355,19 @@ export default class Review extends View {
   draft(kind, cx) {
     const agent = this.target();
     if (!agent || !this.root || this.busy.send) return;
+    if (kind === "comments") {
+      this.syncComments();
+      if (!this.comments.length) { cx.notify(); return; }
+    }
     const a = this.armed;
     if (a && a.kind === kind && a.address === agent.address && a.key === this.key) {
       this.send(a, cx);
       return;
     }
     const scope = this.turn == null ? null : `the files the agent changed in its ${this.turn === 0 ? "latest turn" : `turn ${this.turn} before the latest`} that still have uncommitted changes`;
-    const text = buildPrompt(kind, { root: this.root, branch: this.branch, files: this.scopeFiles(), scope });
-    this.armed = { kind, text, address: agent.address, name: agentName(agent), key: this.key };
+    const text = kind === "comments" ? commentsPrompt(this.comments, { root: this.root, branch: this.branch })
+      : buildPrompt(kind, { root: this.root, branch: this.branch, files: this.scopeFiles(), scope });
+    this.armed = { kind, text, comments: this.commentsKey, ids: this.comments.map((c) => c.id), address: agent.address, name: agentName(agent), key: this.key };
     this.note = null;
     cx.notify();
   }
@@ -295,9 +378,12 @@ export default class Review extends View {
     cx.spawn(async (cx) => {
       try {
         const r = await exec("hc", sendArgv(a.address, a.text), { timeout: SEND_TIMEOUT_MS });
-        this.note = r.code === 0 ? `Sent to ${a.name}.` : "Could not send the prompt.";
+        if (r.code === 0 && a.kind === "comments") {
+          this.editComments(a.comments, (list) => list.filter((c) => !a.ids.includes(c.id)));
+        }
+        if (a.key === this.key) this.note = { kind: a.kind, text: r.code === 0 ? `Sent to ${a.name}.` : "Could not send the prompt." };
       } catch (e) {
-        this.note = sendFailText(e);
+        if (a.key === this.key) this.note = { kind: a.kind, text: sendFailText(e) };
       } finally {
         this.armed = null;
         this.busy.send = false;
@@ -348,7 +434,8 @@ export default class Review extends View {
       .border_color(viewed ? t.accent : t.input).when(viewed, (el) => el.bg(t.accent).text_color(t.accent_foreground).child("✓"))
       .when(Boolean(f.sig), (el) => el.cursor_pointer().on_click((_e, cx) => { cx.stop_propagation(); this.toggleViewed(f, cx); }));
     const label = h_flex().id(`p-${i}`).flex_1().min_w(0).cursor_pointer().rounded(4).hover((el) => el.bg(t.hover))
-      .on_click((_e, cx) => { cx.write_to_clipboard(`${this.root}/${f.path}`); this.copied = f.path; cx.notify(); })
+      .accessibility_label(`Show the changes in ${f.path}`)
+      .on_click((_e, cx) => this.toggleDiff(f, cx))
       .child(div().min_w(0).truncate().text_color(viewed ? this.meta(t) : t.foreground).child(name))
       .when(parts.length > 0, (el) => el.child(mono(div().pl(6).min_w(0).flex_1().truncate().text_size(TYPE.xs).text_color(this.meta(t)).child(parts.join("/")))));
     const tag = this.copied === f.path ? "copied" : f.untracked ? (f.large ? "new, not read" : "new") : f.deleted ? "deleted" : f.binary ? "binary" : null;
@@ -356,6 +443,42 @@ export default class Review extends View {
       .child(box).child(label)
       .when(Boolean(tag), (el) => el.child(div().flex_none().text_size(TYPE.xs).text_color(this.copied === f.path ? t.accent : this.meta(t)).child(tag)))
       .when(!f.binary, (el) => el.child(this.counts(t, f.add, f.del)));
+  }
+
+  diffBox(t, f, i) {
+    const list = this.rows?.list, meta = this.meta(t), color = { "+": t.ansi2, "-": t.ansi1, " ": t.foreground };
+    const pick = this.pick?.key === this.commentsKey && this.pick.path === f.path ? this.pick : null;
+    const same = (c, r) => c.k === r.k && c.line === r.line;
+    const noted = this.comments.filter((c) => c.path === f.path);
+    const box = v_flex().gap(6).pb(6);
+    if (!list) return box.child(this.dim(t, "Reading the changes…"));
+    if (!list.length) box.child(this.dim(t, "No text changes to show."));
+    else {
+      box.child(mono(v_flex().id(`diff-${i}`).max_h(360).overflow_y_scrollbar().rounded(6).border_1().border_color(t.border).py(4).text_size(TYPE.xs)
+        .children(list.slice(0, MAX_DIFF_ROWS).map((r, j) => {
+          if (r.k === "@") return div().px(8).py(2).text_color(meta).child(r.text ? `… ${r.text}` : "…");
+          return h_flex().id(`l-${i}-${j}`).items_start().gap(6).px(8).cursor_pointer().hover((el) => el.bg(t.hover))
+            .accessibility_label(`Comment on ${r.k === "-" ? "removed line" : "line"} ${r.line}`)
+            .when(Boolean(pick && same(pick, r)), (el) => el.bg(t.selected))
+            .on_click((_e, cx) => this.pickLine(f.path, r, cx))
+            .child(div().flex_none().w(30).text_color(noted.some((c) => same(c, r)) ? t.accent : meta).child(String(r.line)))
+            .child(div().flex_none().w(8).text_color(color[r.k]).child(r.k === "-" ? MINUS : r.k))
+            .child(div().flex_1().min_w(0).text_color(color[r.k]).child(r.text.replaceAll("\t", "  ") || " "));
+        }))));
+      if (list.length > MAX_DIFF_ROWS) box.child(this.dim(t, `Showing the first ${MAX_DIFF_ROWS} of ${list.length} lines.`));
+    }
+    if (pick) {
+      box.child(this.dim(t, `${pick.k === "-" ? "Removed line" : "Line"} ${pick.line}`))
+        .child(Input.new(this.input).h(28).px(8).rounded(6).border_1().border_color(t.accent).bg(t.background).text_size(TYPE.sm).text_color(t.foreground))
+        .child(h_flex().gap(6)
+          .child(button({ id: "c-add", label: "Add comment", kind: "primary", onClick: (cx) => this.addComment(cx) }, t))
+          .child(button({ id: "c-cancel", label: "Cancel", onClick: (cx) => this.cancelPick(cx) }, t)));
+    } else {
+      box.child(h_flex().gap(6).items_center()
+        .child(div().flex_1().min_w(0).text_size(TYPE.xs).text_color(meta).child(list.length ? "Click a line to comment on it." : ""))
+        .child(button({ id: "copy-path", label: "Copy path", onClick: (cx) => { cx.write_to_clipboard(`${this.root}/${f.path}`); this.copied = f.path; cx.notify(); } }, t)));
+    }
+    return box;
   }
 
   // The focused folder, tail-preserving: the last two segments with a leading "…/" when there are more.
@@ -400,10 +523,11 @@ export default class Review extends View {
     }
     if (!scoped.length) body.child(this.dim(t, only ? "None of this turn's files has uncommitted changes." : "No changes"));
     else if (!rows.length) body.child(this.dim(t, "Every file here is viewed."));
-    body.children(rows.slice(0, MAX_ROWS).map((f, i) => this.fileRow(t, f, marks, i)));
+    body.children(rows.slice(0, MAX_ROWS).map((f, i) => (this.open?.root === this.root && this.open.path === f.path
+      ? v_flex().gap(4).child(this.fileRow(t, f, marks, i)).child(this.diffBox(t, f, i)) : this.fileRow(t, f, marks, i))));
     if (rows.length > MAX_ROWS) body.child(this.dim(t, `Showing the first ${MAX_ROWS} of ${rows.length} files.`));
     if (this.noStat && !location().on) body.child(this.dim(t, missingText("stat")));
-    body.child(this.dim(t, "Click a name to copy its path."));
+    body.child(this.dim(t, "Click a name to see its changes."));
     return this.section(t, "sec-changes", "Changes", body,
       this.branch ? mono(div().min_w(0).truncate().text_size(TYPE.xs).text_color(this.meta(t)).child(this.branch)) : null);
   }
@@ -436,35 +560,60 @@ export default class Review extends View {
     return this.section(t, "sec-turns", "Agent turns", body);
   }
 
-  draftsSection(t) {
+  // What both sending sections need: the agent, the prompt waiting for its second click, a button.
+  sending(t) {
     const list = spaceAgents(), agent = this.target();
     const a = this.armed && agent && this.armed.address === agent.address && this.armed.key === this.key ? this.armed : null;
     const ready = Boolean(agent && this.root && !this.busy.send);
-    const why = !agent ? (list.length ? "Review needs exactly one agent in this space." : "Start an agent in this space to draft a review.")
+    const why = !agent ? (list.length ? "Focus the agent that should get it." : "Start an agent in this space to send it.")
       : !this.root ? "Needs a git checkout." : this.busy.send ? "Sending…" : undefined;
-    const label = (kind, text) => (a?.kind === kind ? `Send ${text.toLowerCase()}` : text);
-    const draftButton = (kind, id, text) => button({ id, label: label(kind, text), onClick: (cx) => this.draft(kind, cx),
+    const sendButton = (kind, id, text, armedText) => button({ id, label: a?.kind === kind ? armedText : text, onClick: (cx) => this.draft(kind, cx),
       kind: a?.kind === kind ? "primary" : "secondary", disabled: !ready, tooltip: ready ? undefined : why }, t);
-    const buttons = h_flex().gap(6).child(draftButton("guide", "d-guide", "Review guide")).child(draftButton("bug", "d-bug", "Bug report draft"));
+    return { list, agent, a, why, sendButton };
+  }
+
+  armedPreview(t, a) {
+    return v_flex().gap(6)
+      .child(h_flex().gap(4).text_size(TYPE.xs).text_color(this.meta(t)).child(div().child(`To ${a.name} ·`)).child(mono(div().min_w(0).truncate().child(a.address)))
+        .child(div().child("Click again to send.")))
+      .child(div().id("prompt-text").max_h(180).overflow_y_scrollbar().p(8).rounded(6).bg(t.background).border_1().border_color(t.border)
+        .text_size(TYPE.xs).text_color(this.meta(t)).child(a.text))
+      .child(h_flex().child(button({ id: "d-cancel", label: "Cancel", onClick: (cx) => { this.armed = null; cx.notify(); } }, t)));
+  }
+
+  // Null while there is nothing to show.
+  commentsSection(t) {
+    const n = this.comments.length, note = this.note?.kind === "comments" ? this.note.text : null;
+    if (!this.root || (!n && !note)) return null;
+    const { a, why, sendButton } = this.sending(t);
+    const body = v_flex().gap(6).children(this.comments.map((c, i) => h_flex().gap(6).items_start().text_size(TYPE.sm)
+      .child(v_flex().flex_1().min_w(0)
+        .child(mono(div().truncate().text_size(TYPE.xs).text_color(this.meta(t)).child(`${c.path.split("/").pop()}:${c.k === "-" ? MINUS : ""}${c.line}`)))
+        .child(div().text_color(t.foreground).child(c.text)))
+      .child(button({ id: `c-del-${i}`, label: "Remove", onClick: (cx) => { this.editComments(this.commentsKey, (list) => list.filter((x) => x.id !== c.id)); cx.notify(); } }, t))));
+    if (n) body.child(h_flex().child(sendButton("comments", "c-send", n === 1 ? "Send comment" : `Send ${n} comments`, "Click again to send")));
+    if (a?.kind === "comments") body.child(this.armedPreview(t, a));
+    else if (n && why) body.child(this.dim(t, why));
+    if (note) body.child(this.dim(t, note));
+    return this.section(t, "sec-comments", "Comments", body);
+  }
+
+  draftsSection(t) {
+    const { list, agent, a, sendButton } = this.sending(t);
     const body = v_flex().gap(6);
     if (!agent) {
       body.child(emptyState(list.length
-        ? { id: "no-agent", title: `${list.length} agents in this space`, body: "Review needs exactly one." }
+        ? { id: "no-agent", title: `${list.length} agents in this space`, body: "Focus the one that should get the draft." }
         : { id: "no-agent", title: "No agent in this space", body: "Start an agent in this space to draft a review." }, t));
     }
-    body.child(buttons);
+    body.child(h_flex().gap(6).child(sendButton("guide", "d-guide", "Review guide", "Send review guide")).child(sendButton("bug", "d-bug", "Bug report draft", "Send bug report draft")));
     if (agent && !this.root) body.child(this.dim(t, "Needs a git checkout."));
-    if (a) {
-      body.child(h_flex().gap(4).text_size(TYPE.xs).text_color(this.meta(t)).child(div().child(`To ${a.name} ·`)).child(mono(div().min_w(0).truncate().child(a.address)))
-        .child(div().child("Click again to send.")))
-        .child(div().id("prompt-text").max_h(180).overflow_y_scrollbar().p(8).rounded(6).bg(t.background).border_1().border_color(t.border)
-          .text_size(TYPE.xs).text_color(this.meta(t)).child(a.text))
-        .child(h_flex().child(button({ id: "d-cancel", label: "Cancel", onClick: (cx) => { this.armed = null; cx.notify(); } }, t)));
-    } else if (agent) {
+    if (a && a.kind !== "comments") body.child(this.armedPreview(t, a));
+    else if (agent) {
       body.child(h_flex().gap(4).text_size(TYPE.xs).text_color(this.meta(t)).child(div().child(`Target: ${agentName(agent)} ·`)).child(mono(div().min_w(0).truncate().child(agent.address)))
         .child(div().child("First click shows the prompt.")));
     }
-    if (this.note) body.child(this.dim(t, this.note));
+    if (this.note && this.note.kind !== "comments") body.child(this.dim(t, this.note.text));
     return this.section(t, "sec-drafts", "Drafts", body);
   }
 
@@ -484,7 +633,7 @@ export default class Review extends View {
     const blocked = this.blockingState(t);
     return v_flex().id("drover-review").size_full().bg(t.background).text_color(t.foreground).text_size(TYPE.md).overflow_y_scrollbar()
       .child(header)
-      .children(blocked ? [blocked] : [this.changesSection(t), this.turnsSection(t), this.draftsSection(t)]);
+      .children(blocked ? [blocked] : [this.changesSection(t), this.commentsSection(t), this.turnsSection(t), this.draftsSection(t)].filter(Boolean));
   }
 }
 

@@ -61,6 +61,7 @@ function items(p, git) {
         ...(term || inTab ? [["Open selection…", OPEN_SELECTION, { pane: tg.pane, terminal: tg.terminal }]] : []),
         ...(inTab
           ? [
+              ["Rename", "pane.rename", { pane: tg.pane }],
               ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
               ["Split down", "pane.split", { direction: "down", pane: tg.pane }],
               ["Zoom", "pane.zoom", { pane: tg.pane }],

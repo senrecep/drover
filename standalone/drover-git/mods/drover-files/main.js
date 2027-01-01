@@ -3,7 +3,7 @@
 // One class, three roles: the panel (default), its right-click menu (props.menu, a popup) and a name prompt (props.ask, a dialog).
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input } from "gpui-base";
-import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, home, props, shared, setShared, openOverlay, closeOverlay, nextCommand, run } from "herdr";
+import { spaces, panes, focused, layout, window, readTextFile, watchFolder, theme, settings, home, props, shared, setShared, openOverlay, closeOverlay, nextCommand, run } from "herdr";
 import { resolveIcon } from "./lib/icons.js";
 import { TYPE, mono, metaColor, panelHeader, iconButton, button, emptyState } from "./lib/panel-ui.js";
 import { redact, stripControl } from "./lib/guard.js";
@@ -12,7 +12,7 @@ import { isIgnored, needsCheck, forget } from "./lib/ignored.js";
 import {
   MOD, PER_FOLDER, TOTAL, SHARED, fresh, absOf, rowLock, flatten, loadedPaths, ancestors, step, sortEntries,
   pickLocation, expandFolder, displayRoot, rel as relOf, filterIndex, lockReason, menuItems, menuHeight, basename, parent, isInside,
-  SEARCH_NEEDS_SH, networkRoot, NETWORK_ROOT,
+  SEARCH_NEEDS_SH, networkRoot, NETWORK_ROOT, TICK_MS, refreshDue, visibleIn,
 } from "./model.js";
 import {
   platform, listFolder, buildIndex, gitMarks, ignoredIn, openCheck, viewerInstalled, openInViewer, splitViewer, openSystem, reveal,
@@ -53,8 +53,9 @@ export default class DroverFiles extends View {
     this.filter.on("submit", (_e, cx) => { const r = this.filterRows()[0]; if (r) this.activate(r, cx); });
     this.filter.on("focus", (_e, cx) => { this.filterFocused = true; cx.notify(); });
     this.filter.on("blur", (_e, cx) => { this.filterFocused = false; cx.notify(); });
+    this.due = { endedAt: 0, took: 0, dirty: false, away: false };
     this.refresh(cx);
-    cx.timer.every(10000, cx => this.refresh(cx));
+    cx.timer.every(TICK_MS, cx => this.refreshIfDue(cx));
     cx.spawn(async cx => {
       this.canTrash = await trashAvailable(null).catch(() => "absent");
       this.viewer = await viewerInstalled(Date.now()).catch(() => false);
@@ -126,7 +127,7 @@ export default class DroverFiles extends View {
     this.watched = root;
     const context = this.context;
     cx.spawn(async cx => {
-      try { while (this.context === context) { await watchFolder(root); if (this.current(context)) this.refresh(cx); } }
+      try { while (this.context === context) { await watchFolder(root); this.due.dirty = true; } }
       catch { if (this.context === context) this.watched = null; }
     });
   }
@@ -144,6 +145,12 @@ export default class DroverFiles extends View {
     if (ignored) this.ignored.set(path, ignored);   // null: git gave no answer this time; keep the last one
   }
 
+  // Nothing is listed while the panel is hidden or the window is in the background; coming back catches up at once.
+  refreshIfDue(cx) {
+    if (window()?.active === false || !visibleIn(layout(), MOD)) { this.due.away = true; return; }
+    if (!this.loading && refreshDue(this.due, Date.now())) this.refresh(cx);
+  }
+
   // force: list again even when nothing moved (after a change made here).
   refresh(cx, force) {
     const loc = this.location(), next = this.keyOf(loc);
@@ -157,7 +164,8 @@ export default class DroverFiles extends View {
     } else if (force) this.index = null;
     if (networkRoot(loc.cwd, platform(), loc.on)) { this.error = NETWORK_ROOT; return; }
     if (!loc.cwd || this.loading) { if (force) this.again = true; return; }
-    const context = this.context;
+    const context = this.context, startedAt = Date.now();
+    this.due.dirty = this.due.away = false;
     this.loading = true; this.limited = false; this.again = false;
     cx.spawn(async cx => {
       try {
@@ -170,7 +178,7 @@ export default class DroverFiles extends View {
         this.marks = marks; this.error = null; this.watch(context.cwd, cx);
       } catch (e) { if (this.current(context)) this.error = firstLine(e); }
       finally {
-        if (this.context === context) this.loading = false;
+        if (this.context === context) { this.loading = false; this.due.endedAt = Date.now(); this.due.took = this.due.endedAt - startedAt; }
         if (this.again && this.context === context) this.refresh(cx, true);
         cx.notify();
       }

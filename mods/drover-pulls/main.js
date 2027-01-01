@@ -63,7 +63,7 @@ export default class Pulls extends View {
   // Due work only: discovery when spaces' folders changed or a minute passed, then due repos.
   tick(cx, force) {
     // An overlay copy is on screen while open; a layout copy only when its block is shown.
-    if (!force && !props()?.overlay && !visibleIn(layout(), MOD)) return;
+    if (!force && (window()?.active === false || (!props()?.overlay && !visibleIn(layout(), MOD)))) return;
     if (this.discovering) return;
     const places = this.places();
     const sig = JSON.stringify(places.map((p) => [p.id, p.machine, p.folder]));

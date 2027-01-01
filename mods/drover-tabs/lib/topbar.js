@@ -199,3 +199,16 @@ export function openInTip(editor, on) {
   if (on) return "Open in an editor (this machine only)";
   return name ? `Open in ${name}` : "Open in an editor";
 }
+
+// How many tabs are not fully on screen: `widths` in order, `gap` between them, the scroll box's offset and width.
+// 0 until everything is measured. SLACK: a border or a rounded pixel is not a cut tab.
+const SLACK = 6;
+export function hiddenTabs(widths, offset, view, gap = 2) {
+  if (!(view > 0) || !widths.every((w) => w > 0)) return 0;
+  let left = 0, hidden = 0;
+  for (const w of widths) {
+    if (left < offset - SLACK || left + w > offset + view + SLACK) hidden++;
+    left += w + gap;
+  }
+  return hidden;
+}

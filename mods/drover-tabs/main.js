@@ -23,9 +23,11 @@ import {
 import { TYPE, iconButton, button as textButton, metaColor, sectionLabel, emptyState, diffStat, mono } from "./lib/panel-ui.js";
 import {
   TEMPLATES_KEY, DIFF_INTERVAL, liveFolder, diffKey, shouldRefresh, diffFromResult, contextTitle, titleFits,
-  templateRows, newTabArgs, templatesHeight,
+  templateRows, newTabArgs, templatesHeight, hiddenTabs,
   EDITOR_KEY, openInSource, editorAppPaths, openInOverlay, openInPlan, openInTip, pickBinding,
 } from "./lib/topbar.js";
+
+import { emptyTrail, visit, step } from "./lib/trail.js";
 
 const MOD = "drover-tabs";
 const POPUP_W = 300;
@@ -93,6 +95,7 @@ export default class Tabs extends View {
     if (this.templates) { this.initTemplates(cx); return; }
     if (this.popup) { this.initPopup(cx); return; }
     this.pressed = null;
+    this.trail = emptyTrail();
     this.panelsBtn = null;
     this.newBtn = null;
     this.openInBtn = null;
@@ -114,9 +117,20 @@ export default class Tabs extends View {
         else if (c === "open-in") this.openEditors();
         // drover-tabs.close (a key): the shown tab, asking for a second press when an agent in it is busy.
         else if (c === "close") this.closeByKey();
+        // drover-tabs.back / .forward (keys): the tab the person was on before, in any space.
+        else if (c === "back") this.travel(-1);
+        else if (c === "forward") this.travel(1);
         cx.notify();
       }
     });
+  }
+
+  travel(by) {
+    const to = step(this.trail, by, spaces(), Date.now());
+    if (!to) return;
+    this.trail = to.trail;
+    run("space.select", { id: to.place.space });
+    run("tab.select", { id: to.place.tab });
   }
 
   // The tab's x: closes at once, or arms when an agent in the tab is working or needs the user;
@@ -172,6 +186,7 @@ export default class Tabs extends View {
   // never two at a time. Errors (not a repo, no HEAD, machine away) hide the chip.
   refreshDiff(cx) {
     const { space, cwd, key } = diffTarget();
+    if (this.diffState.key === key && window()?.active === false) return;
     if (!shouldRefresh(this.diffState, key, Date.now())) return;
     if (this.diffState.key !== key) this.diff = null;
     if (!cwd) { this.diffState = { key, at: Date.now() }; return; }
@@ -230,17 +245,32 @@ export default class Tabs extends View {
     });
   }
 
+  // "3 more": every tab of the space in the same popup the "+" menu uses; picking one shows it.
+  openTabList(space, tabs) {
+    const at = this.moreBtn;
+    const rows = tabs.map((x) => {
+      const ps = panes().filter(p => p.tab === x.id), program = (ps.find(p => p.program?.agent) ?? ps[0])?.program;
+      return { id: x.id, tab: x.id, name: /^tb\d+$/.test(x.name) ? program?.name ?? "Terminal" : x.name, icon: program?.icon, tint: program?.tint };
+    });
+    openOverlay({
+      mod: MOD, kind: "popup", width: TEMPLATES_W, height: templatesHeight(rows.length),
+      props: { role: "new", title: "Tabs", space: space.id, rows, cursor: Math.max(0, tabs.findIndex(x => x.active)) },
+      ...(at ? { at: { x: Math.max(8, at.x + at.w - 60), y: at.y + at.h + 4 } } : {}),
+    });
+  }
+
   initTemplates(cx) {
     this.handle = cx.focus_handle();
     this.handle.focus();
-    this.cursor = 0; this.done = false;
+    this.cursor = props()?.cursor ?? 0; this.done = false;
     this.rows = Array.isArray(props()?.rows) ? props().rows : templateRows([], shared(TEMPLATES_KEY));
   }
 
   startTemplate(row) {
     if (!row || this.done) return;
     this.done = true;
-    run("tab.new", newTabArgs(row, props()?.space));
+    if (row.tab) run("tab.select", { id: row.tab });
+    else run("tab.new", newTabArgs(row, props()?.space));
     const overlay = props()?.overlay;
     if (overlay) closeOverlay(overlay);
   }
@@ -267,7 +297,7 @@ export default class Tabs extends View {
       return h_flex().id(`tpl-${r.id}`).h(30).px(8).gap(8).items_center().rounded(6).flex_none()
         .bg(cur ? t.hover : t.popover).text_color(cur ? t.foreground : t.muted).text_size(TYPE.sm)
         .hover(s => s.bg(t.hover).text_color(t.foreground))
-        .accessibility_label(`New ${r.name} tab`)
+        .accessibility_label(r.tab ? `Show ${r.name}` : `New ${r.name} tab`)
         .on_hover((h, cx) => { if (h && this.cursor !== i) { this.cursor = i; cx.notify(); } })
         .on_click(() => this.startTemplate(r))
         .child(icon)
@@ -277,7 +307,7 @@ export default class Tabs extends View {
     return v_flex().id("templates-popup").track_focus(this.handle).on_key_down((e, cx) => this.templatesKey(e, cx))
       .w_full().bg(t.popover).p(6).gap(0)
       .child(h_flex().h(30).px(8).items_center().justify_between().flex_none()
-        .child(div().text_size(TYPE.md).font_semibold().text_color(t.foreground).child("New tab"))
+        .child(div().text_size(TYPE.md).font_semibold().text_color(t.foreground).child(props()?.title ?? "New tab"))
         .child(div().text_size(TYPE.xs).text_color(hint).child("Esc")))
       .child(v_flex().id("templates-list").flex_1().min_h(0).overflow_y_scroll().children(this.rows.map(row)));
   }
@@ -435,7 +465,10 @@ export default class Tabs extends View {
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
+      this.trail = visit(this.trail, { space: space?.id, tab: selected }, Date.now());
       if (active >= 0) this.scroll.scroll_to_item(active);
+      // The scroll happens after this frame; "N more" is counted again once it has.
+      cx?.timer?.after(60, (cx) => cx.notify());
     }
     // A new space, tab or folder asks git at once (throttled; the timer covers the rest).
     const target = diffTarget();
@@ -526,6 +559,7 @@ export default class Tabs extends View {
     for (const id of [...this.tabW.keys()]) if (!shown.some(x => x.id === id)) this.tabW.delete(id);
     const tabsW = shown.length > 0 && shown.every(x => this.tabW.get(x.id) > 0)
       ? shown.reduce((a, x) => a + this.tabW.get(x.id), 0) + 2 * (shown.length - 1) : 0;
+    const hidden = tabsW > 0 ? hiddenTabs(shown.map(x => this.tabW.get(x.id)), this.scroll.offset().x, this.scroll.viewport_size().width) : 0;
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); })
@@ -536,6 +570,12 @@ export default class Tabs extends View {
         .children(shown.map((x, i) => div().id(`tabw-${x.id}`).flex_none().h_full().flex().items_end()
           .on_size_change((size, cx) => { const wv = Math.ceil(size?.width ?? 0); if (wv !== this.tabW.get(x.id)) { this.tabW.set(x.id, wv); cx.notify(); } })
           .child(item(x, i, shown)))))
+      .when(hidden > 0, el => el.child(div().id("tabs-more").h(24).px(6).flex_none().flex().items_center().rounded(4).cursor_pointer()
+        .text_size(TYPE.xs).text_color(metaColor(t, t.chrome)).hover(s => s.bg(t.hover).text_color(t.foreground))
+        .tooltip("All tabs of this space").accessibility_label(`${hidden} more tabs`)
+        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); const a = anchorOf(e, 50, 24); if (a) this.moreBtn = a; })
+        .on_click((_e, cx) => { cx.stop_propagation(); this.openTabList(space, shown); })
+        .child(`${hidden} more`)))
       // "+": a shell tab here. "▾": the templates menu.
       .child(h_flex().flex_none().items_center()
         .child(iconButton({ id: "tab-new", icon: "+", label: "New shell tab", onClick: () => run("tab.new", newTabArgs({ argv: null }, space?.id)) }, t))

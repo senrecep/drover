@@ -25,6 +25,7 @@ The tree (drover-files) follows the focused pane's folder, dims git-ignored name
 - Save writes with the text it last read as the expected content. If the file changed on disk, Save is refused and a banner offers Reload, Keep my draft or Show diff.
 - While you edit, a draft is saved every 1.5 seconds. It is offered again when you reopen the file, and removed after a save or a revert.
 - Links in Markdown: http and https open in the browser, or in the chooser if you switch the Links button to it. Relative and `file://` links open in the same pane, and `#L12` jumps to line 12. Back returns to the previous file.
+- Cmd-click a path in a terminal (Ctrl-click on Linux and Windows) to open the file in a viewer to the right, at its line. The next click in that tab reuses the viewer, except on Windows. For this the viewer has to be in your layout's `link_handlers`; Herdr adds it there. Folders and missing files are left to Herdr.
 - Revert needs two presses within 4 seconds.
 - The open file is watched. A change made elsewhere reloads a clean buffer, and with unsaved edits a banner offers Reload from disk, Show diff or Dismiss. A deleted or moved file shows a banner. A file over 1 MiB only shows the banner.
 - In the chooser, Up and Down move, Enter runs, 1 to 9 run that row, A toggles "always", Esc closes.
