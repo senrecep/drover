@@ -4,11 +4,11 @@ drover is a layout for [Herdr](https://herdr.dev), the terminal app built for ru
 
 In the sidebar, an agent that finished its turn but still has background work running shows under Background.
 
-The Dock icon counts the agents that wait for you. Cmd-click a path in a terminal and the file opens beside it, at its line. In Review, click a line of the diff to leave a comment, then send all your comments to the agent together.
+When an agent stops to ask something, its Inbox card shows the question, with buttons for the simple answers, and the Dock icon counts the agents that wait for you. Cmd-click a path in a terminal and the file opens beside it, at its line. In Review, click a line of the diff to leave a comment, then send all your comments to the agent together.
 
 The mods behind it also install one at a time. If you like your own layout, add the Git dialog or the port list to it and leave the rest.
 
-The mods run on your machine, and on the machines you connected to Herdr. They call programs you already have, such as git, gh, lsof and sqlite3, and pass their arguments as lists. A shell only runs a fixed script or a command you saved yourself. Anything that deletes, merges, pushes, stops a process or sends one message to several agents waits for a second click.
+The mods run on your machine, and on the machines you connected to Herdr. They call programs you already have, such as git, gh, lsof and sqlite3, and pass their arguments as lists. A shell only runs a fixed script or a command you saved yourself. Anything that deletes, merges, pushes, stops a process or sends one message to several agents waits for a second click. The exception is an agent's own permission prompt: one click on Yes in Inbox allows the command shown on the card, once.
 
 ## Screenshots
 
