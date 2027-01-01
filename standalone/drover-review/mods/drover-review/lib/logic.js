@@ -1,6 +1,8 @@
 // Pure logic for drover-review: git argv, parsing, diff signatures, viewed marks, turns, prompts.
 // No host calls here, so node can test it.
 
+import { denyReason, redact, MASK } from "./guard.js";
+
 // Global options on every git call: no index lock or refresh, no fsmonitor hook, no external diff.
 export const GIT_PREFIX = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.external=", "-c", "diff.autoRefreshIndex=false", "-c", "core.quotePath=false"];
 // Diff-only options (git rejects them before the subcommand).
@@ -72,6 +74,28 @@ export function newFileRows(text) {
   const lines = String(text || "").split("\n");
   if (lines.at(-1) === "") lines.pop();
   return lines.map((l, i) => ({ k: "+", line: i + 1, text: l.replace(/\r$/, "") }));
+}
+
+const MAX_LINE = 500;
+// A full line of a private key's body, for a hunk that shows neither of its ends.
+const KEY_LINE = /^[A-Za-z0-9+/]{64,76}$/;
+
+/** Rows as they may be shown, quoted and sent: secrets masked, a private key over its whole length. */
+export function safeRows(rows) {
+  const out = [];
+  let inKey = false, hunk = 0;
+  for (const r of rows) {
+    if (r.k === "@") { inKey = false; hunk = out.length; }
+    const begins = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY/.test(r.text), ends = /-----END [A-Z0-9 ]*PRIVATE KEY/.test(r.text);
+    // The key started above the lines this hunk shows.
+    if (ends && !begins && !inKey) for (let i = hunk; i < out.length; i++) if (out[i].k !== "@") out[i] = { ...out[i], text: MASK };
+    // After "@@" git puts an earlier line of the file, which can be one of a key above the hunk.
+    if (r.k === "@" && /^[A-Za-z0-9+/=]+$/.test(r.text)) { out.push({ ...r, text: "" }); continue; }
+    // shortcut: a quoted secret that runs past twice the limit is not seen as one; redact() is too slow for a whole long line.
+    out.push({ ...r, text: inKey || begins || ends || KEY_LINE.test(r.text.trim()) ? MASK : redact(r.text.slice(0, 2 * MAX_LINE)).text.slice(0, MAX_LINE) });
+    inKey = (inKey || begins) && !ends;
+  }
+  return out;
 }
 
 /** cyrb53: a fast 53-bit string hash, as 14 hex digits. */
@@ -330,9 +354,10 @@ export function commentsPrompt(comments, { root, branch }) {
   ].join("\n");
 }
 
-/** Stored comments, with anything malformed left out. */
+/** Stored comments, with anything malformed left out and the quoted line masked: older ones were kept as they were. */
 export const validComments = (list) => (Array.isArray(list) ? list : []).filter((c) => c && typeof c.id === "string"
-  && typeof c.path === "string" && typeof c.text === "string" && typeof c.code === "string" && Number.isInteger(c.line));
+  && typeof c.path === "string" && typeof c.text === "string" && typeof c.code === "string" && Number.isInteger(c.line))
+  .map((c) => ({ ...c, code: denyReason(c.path) ? "" : safeRows([{ k: c.k, line: c.line, text: c.code }])[0].text }));
 
 // ---------- visibility ----------
 

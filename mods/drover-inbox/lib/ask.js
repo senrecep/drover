@@ -16,11 +16,16 @@ const LASTING = /^yes,? (and|allow)\b|always allow|don['’]t ask|allow all|auto
 // known one-time answers get a button: a label nobody has seen yet may grant more than it says.
 const QUESTION = /^type (something|your|here)/i;
 const ONCE = /^(yes|yes, proceed|no)(\s*\((y|n|p|esc|enter)\))?$/i;
+// Characters that draw nothing or reorder the line, so the card could read differently from what the agent sent.
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u;
+// An emoji followed by its "draw in color" mark is not hiding anything.
+const EMOJI = /\p{Extended_Pictographic}\ufe0f/gu;
 export const CONTEXT_MAX = 10, LINE_MAX = 400;
 
 // {context, options: [{label, detail, typed, lasting}], at, plain, whole} or null when no menu is open at the end of the screen.
 export function parseAsk(text) {
-  const lines = String(text ?? "").replace(/\u00a0/g, " ").split("\n").map((l) => l.trimEnd());
+  const raw = String(text ?? "").replace(/\u00a0/g, " ").split("\n").map((l) => l.replace(/\r$/, ""));
+  const lines = raw.map((l) => l.trimEnd());
   while (lines.length && !lines.at(-1)) lines.pop();
   let cursor = -1;
   for (let i = lines.length - 1; i >= 0; i--) if (OPTION.exec(lines[i])?.[2]) { cursor = i; break; }
@@ -60,7 +65,8 @@ export function parseAsk(text) {
   if (!question && LASTING.test(context.join(" "))) for (const o of options) if (!/^no\b/i.test(o.label)) o.lasting = true;
   return {
     context, options, at,
-    plain: !options.some((o) => NOT_PLAIN.test(o.label) || NOT_PLAIN.test(o.detail)) && !context.some((l) => /[│┌└┐┘]/.test(l)),
+    plain: !options.some((o) => NOT_PLAIN.test(o.label) || NOT_PLAIN.test(o.detail)) && !context.some((l) => /[│┌└┐┘]/.test(l))
+      && !HIDDEN.test(raw.slice(top + 1, footer + 1).join("").replace(EMOJI, "")),
     // An answer is only offered for a question the card shows in full. A drawn line inside it may be part of a command,
     // put there to pass for the dialog's edge.
     whole: top >= 0 && !body.some((l) => /^\s*[─━=]{10,}$/.test(l)) && context.length > 0 && context.length <= CONTEXT_MAX && context.every((l) => l.length <= LINE_MAX),

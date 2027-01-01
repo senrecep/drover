@@ -17,7 +17,7 @@ With no folder it says "Focus a terminal to show its folder here." Outside a git
 ## How it behaves
 
 - A draft button shows its prompt on the first click, with "Click again to send." and Cancel. The second click sends it to the agent with `hc send`. Both prompts ask the agent to show the result and stop.
-- In a diff, clicking a line opens a comment field under it. Your comments are listed under Changes, and Send works like the drafts: the first click shows the prompt, the second sends it. The prompt names each file and line and quotes the line you clicked. Comments are kept until you send or remove them.
+- In a diff, clicking a line opens a comment field under it. Your comments are listed under Changes, and Send works like the drafts: the first click shows the prompt, the second sends it. The prompt names each file and line and quotes the line you clicked. Comments are kept until you send or remove them. Values that look like secrets are masked in the diff, in the quote and in the prompt, and a file whose name marks it as a credential file shows no lines.
 - Drafts and comments go to the agent you have focused, or to the only one in the space. With several agents and none focused, the buttons stay off.
 - A viewed mark holds until the file changes again. Then the mark drops by itself.
 - git is read on focus change, every 10 seconds and on Refresh. The turns are read on focus change, every 20 seconds and on Refresh. Neither runs while the panel is hidden or the window is in the background.
